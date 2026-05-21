@@ -1,0 +1,238 @@
+.container {
+	padding: 0;
+	max-width: 1800px;
+}
+
+.weekList {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(150px, 1fr));
+	gap: var(--mantine-spacing-sm);
+	min-width: 1050px;
+}
+
+.weekListDay {
+	min-width: 0;
+	padding: var(--mantine-spacing-xs);
+	padding-right: var(--mantine-spacing-sm);
+	border-right: 1px solid var(--mantine-color-gray-2);
+}
+
+.weekListDay:last-child {
+	padding-right: 0;
+	border-right: 0;
+}
+
+.dateInput {
+	width: 155px;
+}
+
+.timetable {
+	display: flex;
+	flex-direction: column;
+	min-width: 500px;
+}
+
+.timetableHeader {
+	display: flex;
+	border-bottom: 1px solid var(--mantine-color-gray-3);
+	position: sticky;
+	top: 0;
+	background: var(--mantine-color-body);
+	z-index: 1;
+}
+
+.timetableDayHeader {
+	flex: 1;
+	text-align: center;
+	padding: 6px 4px;
+	border-left: 1px solid var(--mantine-color-gray-2);
+}
+
+.timeGutter {
+	width: 48px;
+	flex-shrink: 0;
+}
+
+.timetableBody {
+	display: flex;
+}
+
+.timetableColumn {
+	flex: 1;
+	position: relative;
+	border-left: 1px solid var(--mantine-color-gray-2);
+}
+
+.timeSlotButton {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 1;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.timeSlotButton:hover {
+	background: var(--mantine-color-blue-0);
+}
+
+.timeRangeSelection {
+	position: absolute;
+	left: 3px;
+	right: 3px;
+	z-index: 1;
+	display: flex;
+	align-items: flex-start;
+	padding: 4px 6px;
+	border: 1px solid var(--mantine-color-blue-4);
+	border-radius: 4px;
+	background: var(--mantine-color-blue-0);
+	color: var(--mantine-color-blue-8);
+	pointer-events: none;
+}
+
+.dropPreview {
+	position: absolute;
+	left: 3px;
+	right: 3px;
+	z-index: 3;
+	display: flex;
+	align-items: flex-start;
+	padding: 4px 6px;
+	border: 1px dashed var(--mantine-color-green-5);
+	border-radius: 4px;
+	background: var(--mantine-color-green-0);
+	color: var(--mantine-color-green-8);
+	pointer-events: none;
+}
+
+.dropListPreview {
+	padding: 8px;
+	border: 1px dashed var(--mantine-color-green-5);
+	border-radius: 4px;
+	background: var(--mantine-color-green-0);
+	color: var(--mantine-color-green-8);
+	text-align: center;
+}
+
+.timeSlotLabel {
+	display: flex;
+	align-items: flex-start;
+	justify-content: flex-end;
+	padding-right: 6px;
+}
+
+.hourLine {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 0;
+	height: 1px;
+	background: var(--mantine-color-gray-2);
+	pointer-events: none;
+}
+
+.eventCard {
+	cursor: pointer;
+	transition: opacity 0.15s;
+}
+
+.eventCard:hover {
+	opacity: 0.85;
+}
+
+.eventBlock {
+	position: absolute;
+	left: 2px;
+	right: 2px;
+	z-index: 2;
+	border-radius: 4px;
+	padding: 2px 4px;
+	overflow: hidden;
+	cursor: pointer;
+	transition: opacity 0.15s;
+}
+
+.eventBlock:hover {
+	opacity: 0.85;
+}
+
+.calendarLayout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: var(--mantine-spacing-md);
+	row-gap: 0;
+	align-items: start;
+}
+
+.calendarLayoutWithTasks {
+	grid-template-columns: 380px minmax(0, 1fr);
+}
+
+.calendarLayoutCollapsed {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.calendarMain {
+	min-width: 0;
+	grid-row: 2;
+	padding: var(--mantine-spacing-lg);
+}
+
+.tasksPane {
+	position: sticky;
+	top: var(--mantine-spacing-md);
+	max-height: calc(100vh - 48px);
+	overflow: auto;
+	grid-row: 2;
+	padding: var(--mantine-spacing-lg);
+}
+
+.taskPanelToggleHeader {
+	grid-column: 1;
+	grid-row: 1;
+	padding: var(--mantine-spacing-lg) var(--mantine-spacing-lg) 0;
+}
+
+.mobileTabs {
+	padding: var(--mantine-spacing-lg);
+}
+
+.mobileTabPanel {
+	padding-top: var(--mantine-spacing-lg);
+}
+
+.timetableDayHeaderToday {
+	background: var(--mantine-color-blue-0);
+	border-radius: 6px;
+}
+
+.timetableColumnToday {
+	background: color-mix(in srgb, var(--mantine-color-blue-0) 60%, transparent);
+}
+
+.weekListDayToday {}
+
+.dropTarget {
+	border-radius: var(--mantine-radius-sm);
+	transition:
+		background-color 0.12s ease,
+		box-shadow 0.12s ease;
+}
+
+.dropTarget:hover {
+	background: var(--mantine-color-gray-0);
+}
+
+.dropTargetActive {
+	background: var(--mantine-color-green-0);
+	box-shadow: inset 0 0 0 1px var(--mantine-color-green-5);
+}
+
+@media (max-width: 760px) {
+	.container {
+		max-width: none;
+	}
+}

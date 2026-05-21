@@ -1,0 +1,166 @@
+import eel
+from datetime import datetime, date, time
+from dataclasses import asdict
+
+from conn import get_cursor, commit
+from dto.routine import Routine
+from dto.day import Day
+from util import parse_tz, from_dict
+
+
+def _to_time_str(val) -> str:
+    """Oracle DATE(time) → 'HH:MM:SS' 문자열"""
+    if isinstance(val, datetime):
+        return val.strftime("%H:%M:%S")
+    if isinstance(val, time):
+        return val.strftime("%H:%M:%S")
+    return str(val)[:8]
+
+
+def _to_date_str(val) -> str | None:
+    """Oracle DATE → 'YYYY-MM-DD' 문자열, None 허용"""
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        return val.strftime("%Y-%m-%d")
+    if isinstance(val, date):
+        return val.strftime("%Y-%m-%d")
+    s = str(val)
+    return s[:10] if len(s) >= 10 else None
+
+
+def _tuple_to_routine(
+    id: int,
+    name: str | None,
+    day: Day,
+    starttime,
+    estimated: int,
+    startdate,
+    enddate,
+) -> Routine:
+    return Routine(
+        day=day,
+        starttime=_to_time_str(starttime),
+        estimated=estimated,
+        id=id,
+        name=name,
+        startdate=_to_date_str(startdate),
+        enddate=_to_date_str(enddate),
+    )
+
+
+@eel.expose
+def get_routine_by_id(id: int) -> dict:
+    sql = """
+        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
+        FROM routine
+        WHERE routineid = :1
+    """
+    vals = (id,)
+
+    with get_cursor() as cur:
+        cur.execute(sql, vals)
+        return asdict(_tuple_to_routine(*cur.fetchone()))
+
+
+@eel.expose
+def get_routines_between(start_date: str, end_date: str) -> list[dict]:
+    sql = """
+        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
+        FROM routine
+        WHERE (startdate < :1) AND (:2 < enddate)
+    """
+    vals = (parse_tz(start_date), parse_tz(end_date))
+
+    with get_cursor() as cur:
+        cur.execute(sql, vals)
+        return [asdict(_tuple_to_routine(*row)) for row in cur.fetchall()]
+
+
+@eel.expose
+def get_routines_by_day(day: Day, target_date: str) -> list[dict]:
+    sql = """
+        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
+        FROM routine
+        WHERE (day = :1) AND (:2 BETWEEN startdate AND enddate)
+    """
+    vals = (day, parse_tz(target_date))
+
+    with get_cursor() as cur:
+        cur.execute(sql, vals)
+        return [asdict(_tuple_to_routine(*row)) for row in cur.fetchall()]
+
+
+@eel.expose
+def insert_routine(data: dict) -> dict:
+    routine = from_dict(Routine, data)
+    sql = """
+        INSERT INTO routine (routineid, routinename, day, starttime, estimated, startdate, enddate)
+        VALUES (:1, :2, :3, :4, :5, :6, :7)
+        RETURNING routineid INTO :8
+    """
+
+    with get_cursor() as cur:
+        newid = cur.var(int)
+        vals = (
+            routine.id,
+            routine.name,
+            routine.day,
+            routine.starttime,
+            routine.estimated,
+            routine.startdate,
+            routine.enddate,
+            newid,
+        )
+
+        cur.execute(sql, vals)
+        commit()
+
+        (routine.id,) = newid.getvalue()
+
+        return asdict(routine)
+
+
+@eel.expose
+def update_routine(data: dict) -> bool:
+    routine = from_dict(Routine, data)
+    sql = """
+        UPDATE routine
+        SET routinename = :2,
+            day = :3,
+            starttime = :4,
+            estimated = :5,
+            startdate = :6,
+            enddate = :7
+        WHERE routineid = :1
+    """
+    vals = (
+        routine.id,
+        routine.name,
+        routine.day,
+        routine.starttime,
+        routine.estimated,
+        routine.startdate,
+        routine.enddate,
+    )
+
+    with get_cursor() as cur:
+        cur.execute(sql, vals)
+        commit()
+
+        return True
+
+
+@eel.expose
+def delete_routine(id: int) -> bool:
+    sql = """
+        DELETE FROM routine
+        WHERE routineid = :1
+    """
+    vals = (id,)
+
+    with get_cursor() as cur:
+        cur.execute(sql, vals)
+        commit()
+
+        return True
