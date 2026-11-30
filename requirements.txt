@@ -1,3 +1,5 @@
-Eel>=0.18.2
+fastapi>=0.121.0
+pydantic>=2.0
+uvicorn>=0.34.0
 oracledb>=3.4.2
 python-dotenv>=1.2.2

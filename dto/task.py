@@ -1,25 +1,17 @@
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Protocol
+from pydantic import BaseModel
+
+from dto.fields import DateTimeString, Hours
 
 
-@dataclass
-class RawTask:
-    estimated: int
+class RawTask(BaseModel):
+    estimated: Hours
     id: int | None = None
     name: str | None = None
     supertaskid: int | None = None
-    deadline: str | None = None
-    done: int = 0
+    deadline: DateTimeString | None = None
+    done: Hours = 0
 
 
-@dataclass
 class Task(RawTask):
-    estimated: int
-    id: int | None = None
-    name: str | None = None
-    supertaskid: int | None = None
     supertaskname: str | None = None
-    deadline: str | None = None
-    planned: int = 0
-    done: int = 0
+    planned: Hours = 0

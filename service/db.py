@@ -1,8 +1,7 @@
-import eel
 from conn import get_cursor
 
 
-@eel.expose
-def wait_db_connection():
-    with get_cursor():
+def wait_db_connection(connection):
+    with get_cursor(connection) as cur:
+        cur.execute("SELECT 1 FROM dual")
         return True

@@ -69,16 +69,15 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 	const [saveError, setSaveError] = useState<string | null>(null);
-
 	const task = use(taskPromise);
-	const plans = use(plansPromise);
+	const [plans, setPlans] = useState(use(plansPromise));
 
 	const currentPlan =
 		plans.find((p) =>
 			committedStartdate
 				? p.startdate.slice(0, 16) === committedStartdate.slice(0, 16)
 				: p.startdate.slice(0, 10) === event.date && p.startdate.slice(11, 16) === event.startTime,
-		) ?? plans[0];
+		);
 
 	const displayedTaskDone = committedTaskDone ?? task.done;
 	const progress =
@@ -169,6 +168,7 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 			setCommittedDone(done);
 			setShowPartial(false);
 			onUpdate?.();
+			setPlans(await getPlansByTaskId(event.id));
 		} catch (e) {
 			setSaveError(errorMessage(e));
 		} finally {
@@ -226,6 +226,7 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 			setCommittedEstimated(Number(editEstimated) || 0);
 			setEditingPlan(false);
 			onUpdate?.();
+			setPlans(await getPlansByTaskId(event.id));
 		} catch (e) {
 			setSaveError(errorMessage(e));
 		} finally {

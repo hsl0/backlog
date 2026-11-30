@@ -1,18 +1,14 @@
-from dataclasses import dataclass
+from pydantic import BaseModel
+
+from dto.fields import DateTimeString, Hours
 
 
-@dataclass
-class RawPlan:
+class RawPlan(BaseModel):
     taskid: int
-    startdate: str
-    estimated: int
-    done: int | None = None
+    startdate: DateTimeString
+    estimated: Hours
+    done: Hours | None = None
 
 
-@dataclass
 class Plan(RawPlan):
-    taskid: int
-    startdate: str
-    estimated: int
     taskname: str | None = None
-    done: int | None = None

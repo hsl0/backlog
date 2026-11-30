@@ -11,14 +11,6 @@
       "vite/client"
     ],
     "skipLibCheck": true,
-    "paths": {
-      "eel": [
-        "./src/eel.ts"
-      ],
-      "/eel.js": [
-        "./src/eel.ts"
-      ]
-    },
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,

@@ -1,18 +1,7 @@
-import { Center, Stack, Text, Code, Accordion, Button } from '@mantine/core';
+import { Center, Stack, Text, Button } from '@mantine/core';
 import { IconAlertCircle, IconRefresh } from '@tabler/icons-react';
 import type { FallbackProps } from 'react-error-boundary';
-
-interface EelError {
-	errorText: string;
-	errorTraceback: string;
-}
-
-function parseEelError(error: unknown): EelError | null {
-	if (error && typeof error === 'object' && 'errorText' in error) {
-		return error as EelError;
-	}
-	return null;
-}
+import { errorMessage } from '../../utils/error';
 
 interface InlineErrorProps extends FallbackProps {
 	minHeight?: number | string;
@@ -23,11 +12,6 @@ export default function ErrorMessage({
 	resetErrorBoundary,
 	minHeight = 200,
 }: InlineErrorProps) {
-	const eelError = parseEelError(error);
-	const message =
-		eelError?.errorText ?? (error instanceof Error ? error.message : String(error));
-	const traceback = eelError?.errorTraceback;
-
 	return (
 		<Center mih={minHeight} py="md">
 			<Stack align="center" gap="xs" maw={480} w="100%">
@@ -36,23 +20,8 @@ export default function ErrorMessage({
 					오류가 발생했습니다
 				</Text>
 				<Text size="sm" c="dimmed" ta="center" style={{ wordBreak: 'break-word' }}>
-					{message}
+					{errorMessage(error)}
 				</Text>
-				{traceback && (
-					<Accordion w="100%" variant="separated">
-						<Accordion.Item value="traceback">
-							<Accordion.Control fz="sm">상세</Accordion.Control>
-							<Accordion.Panel>
-								<Code
-									block
-									style={{ whiteSpace: 'pre-wrap', fontSize: '0.7rem' }}
-								>
-									{traceback}
-								</Code>
-							</Accordion.Panel>
-						</Accordion.Item>
-					</Accordion>
-				)}
 				<Button
 					size="xs"
 					leftSection={<IconRefresh size={14} />}

@@ -3,8 +3,9 @@ import { LoadingOverlay, MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { ErrorBoundary } from 'react-error-boundary';
 import Router from './Router.tsx';
-import AfterInit from './components/AfterInit/AfterInit.tsx';
+import WaitFor from './components/Await/Await.tsx';
 import DBErrorFallback from './components/DBErrorFallback/DBErrorFallback.tsx';
+import { waitDBConnection } from './services/db.ts';
 
 import '@mantine/core/styles.css';
 import '@mantine/dates/styles.css';
@@ -12,14 +13,14 @@ import 'dayjs/locale/ko';
 import './index.css';
 
 export default function App() {
-	const [waitKey, setWaitKey] = useState(0);
+	const [connection, setConnection] = useState(waitDBConnection);
 
 	return (
 		<MantineProvider>
 			<DatesProvider settings={{ locale: 'ko', firstDayOfWeek: 0 }}>
 				<ErrorBoundary
 					FallbackComponent={DBErrorFallback}
-					onReset={() => setWaitKey((waitKey) => waitKey + 1)}
+					onReset={() => setConnection(waitDBConnection())}
 				>
 					<Suspense
 						fallback={
@@ -30,9 +31,9 @@ export default function App() {
 							/>
 						}
 					>
-						<AfterInit key={waitKey}>
+						<WaitFor promise={connection}>
 							<Router />
-						</AfterInit>
+						</WaitFor>
 					</Suspense>
 				</ErrorBoundary>
 			</DatesProvider>

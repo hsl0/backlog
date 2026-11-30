@@ -1,3 +1,6 @@
-import eel from 'eel';
+import { request } from '../utils/api.ts';
 
-export const waitDBConnection = () => eel.wait_db_connection()();
+export const waitDBConnection = async () => {
+	await request<{ status: string }>('/health');
+	return true;
+};

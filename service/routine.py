@@ -1,11 +1,10 @@
-import eel
 from datetime import datetime, date, time
-from dataclasses import asdict
 
-from conn import get_cursor, commit
+from conn import get_cursor
+from service.errors import NotFoundError
 from dto.routine import Routine
 from dto.day import Day
-from util import parse_tz, from_dict
+from util import parse_tz
 
 
 def _to_time_str(val) -> str:
@@ -49,8 +48,7 @@ def _tuple_to_routine(
     )
 
 
-@eel.expose
-def get_routine_by_id(id: int) -> dict:
+def get_routine_by_id(connection, id: int) -> dict:
     sql = """
         SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
         FROM routine
@@ -58,13 +56,15 @@ def get_routine_by_id(id: int) -> dict:
     """
     vals = (id,)
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         cur.execute(sql, vals)
-        return asdict(_tuple_to_routine(*cur.fetchone()))
+        row = cur.fetchone()
+        if row is None:
+            raise NotFoundError(f"Routine {id} not found")
+        return _tuple_to_routine(*row).model_dump()
 
 
-@eel.expose
-def get_routines_between(start_date: str, end_date: str) -> list[dict]:
+def get_routines_between(connection, start_date: str, end_date: str) -> list[dict]:
     sql = """
         SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
         FROM routine
@@ -72,13 +72,12 @@ def get_routines_between(start_date: str, end_date: str) -> list[dict]:
     """
     vals = (parse_tz(start_date), parse_tz(end_date))
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         cur.execute(sql, vals)
-        return [asdict(_tuple_to_routine(*row)) for row in cur.fetchall()]
+        return [_tuple_to_routine(*row).model_dump() for row in cur.fetchall()]
 
 
-@eel.expose
-def get_routines_by_day(day: Day, target_date: str) -> list[dict]:
+def get_routines_by_day(connection, day: Day, target_date: str) -> list[dict]:
     sql = """
         SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
         FROM routine
@@ -86,21 +85,20 @@ def get_routines_by_day(day: Day, target_date: str) -> list[dict]:
     """
     vals = (day, parse_tz(target_date))
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         cur.execute(sql, vals)
-        return [asdict(_tuple_to_routine(*row)) for row in cur.fetchall()]
+        return [_tuple_to_routine(*row).model_dump() for row in cur.fetchall()]
 
 
-@eel.expose
-def insert_routine(data: dict) -> dict:
-    routine = from_dict(Routine, data)
+def insert_routine(connection, data: dict) -> dict:
+    routine = Routine.model_validate(data)
     sql = """
         INSERT INTO routine (routineid, routinename, day, starttime, estimated, startdate, enddate)
         VALUES (:1, :2, :3, :4, :5, :6, :7)
         RETURNING routineid INTO :8
     """
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         newid = cur.var(int)
         vals = (
             routine.id,
@@ -114,16 +112,14 @@ def insert_routine(data: dict) -> dict:
         )
 
         cur.execute(sql, vals)
-        commit()
 
         (routine.id,) = newid.getvalue()
 
-        return asdict(routine)
+        return routine.model_dump()
 
 
-@eel.expose
-def update_routine(data: dict) -> bool:
-    routine = from_dict(Routine, data)
+def update_routine(connection, data: dict) -> bool:
+    routine = Routine.model_validate(data)
     sql = """
         UPDATE routine
         SET routinename = :2,
@@ -144,23 +140,24 @@ def update_routine(data: dict) -> bool:
         routine.enddate,
     )
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         cur.execute(sql, vals)
-        commit()
+        if cur.rowcount == 0:
+            raise NotFoundError("Routine not found")
 
         return True
 
 
-@eel.expose
-def delete_routine(id: int) -> bool:
+def delete_routine(connection, id: int) -> bool:
     sql = """
         DELETE FROM routine
         WHERE routineid = :1
     """
     vals = (id,)
 
-    with get_cursor() as cur:
+    with get_cursor(connection) as cur:
         cur.execute(sql, vals)
-        commit()
+        if cur.rowcount == 0:
+            raise NotFoundError("Routine not found")
 
         return True

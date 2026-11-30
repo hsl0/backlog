@@ -1,20 +1,23 @@
 import type { Day } from '../dto/Day';
 import type { Routine } from '../dto/Routine';
+import { request } from '../utils/api.ts';
 
 export const getRoutinesBetween = (startDate: Date, endDate: Date): Promise<Routine[]> =>
-	eel.get_routines_between(startDate, endDate)();
+	request(`/routines?${new URLSearchParams({ start: startDate.toISOString(), end: endDate.toISOString() })}`);
 
 export const getRoutinesByDay = (day: Day, date: Date): Promise<Routine[]> =>
-	eel.get_routines_by_day(day, date)();
+	request(`/routines?${new URLSearchParams({ day, date: date.toISOString() })}`);
 
 export const getRoutineById = (id: number): Promise<Routine> =>
-	eel.get_routine_by_id(id)();
+	request(`/routines/${id}`);
 
-export const insertRoutine = (routine: { id: number | null; name: string | null; day: Day; starttime: string; estimated: number; startdate: string | null; enddate: string | null }): Promise<Routine> =>
-	eel.insert_routine(routine)();
+export const insertRoutine = (routine: Routine): Promise<Routine> =>
+	request('/routines', 'POST', routine);
 
-export const updateRoutine = (routine: { id: number; name: string | null; day: import('../dto/Day').Day; starttime: string; estimated: number; startdate: string | null; enddate: string | null }): Promise<Routine> =>
-	eel.update_routine(routine)();
+export const updateRoutine = (routine: Routine & { id: number }): Promise<boolean> =>
+	request(`/routines/${routine.id}`, 'PUT', routine);
 
-export const deleteRoutine = (id: number): Promise<boolean> =>
-	eel.delete_routine(id)();
+export const deleteRoutine = async (id: number): Promise<boolean> => {
+	await request<void>(`/routines/${id}`, 'DELETE');
+	return true;
+};

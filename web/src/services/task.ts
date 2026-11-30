@@ -1,16 +1,22 @@
-export const getAllTasks = () => eel.get_all_tasks()();
+import type { Task } from '../dto/Task';
+import { request } from '../utils/api.ts';
 
-export const getTaskById = (id: number) => eel.get_task_by_id(id)();
+type TaskInput = Omit<Task, 'supertaskname' | 'planned'>;
 
-export const getSubtasksById = (id: number) => eel.get_subtasks_by_id(id)();
+export const getAllTasks = () => request<Task[]>('/tasks');
 
-export const getUndoneTasks = () => eel.get_undone_tasks()();
+export const getTaskById = (id: number) => request<Task>(`/tasks/${id}`);
 
-export const insertTask = (task: { id: number | null; name: string | null; supertaskid: number | null; deadline: string | null; estimated: number; done: number }) =>
-	eel.insert_task(task)();
+export const getSubtasksById = (id: number) => request<Task[]>(`/tasks/${id}/subtasks`);
 
-export const updateTask = (task: { id: number; name: string | null; supertaskid: number | null; deadline: string | null; estimated: number; done: number }) =>
-	eel.update_task(task)();
+export const getUndoneTasks = () => request<Task[]>('/tasks?undone=true');
 
-export const deleteTask = (id: number): Promise<boolean> =>
-	eel.delete_task(id)();
+export const insertTask = (task: TaskInput) => request<TaskInput>('/tasks', 'POST', task);
+
+export const updateTask = (task: TaskInput & { id: number }) =>
+	request<TaskInput>(`/tasks/${task.id}`, 'PUT', task);
+
+export const deleteTask = async (id: number): Promise<boolean> => {
+	await request<void>(`/tasks/${id}`, 'DELETE');
+	return true;
+};
