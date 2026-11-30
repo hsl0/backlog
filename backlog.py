@@ -35,7 +35,7 @@ app.include_router(routines.router)
 
 
 @app.get("/health", tags=["health"])
-def health(connection: DB):
+def health(connection: DB) -> dict[str, str]:
     wait_db_connection(connection)
     return {"status": "ok"}
 

@@ -1,7 +1,5 @@
-import type { Task } from '../dto/Task';
+import type { RawTaskInput, RawTaskOutput, Task } from '../dto/Task.ts';
 import { request } from '../utils/api.ts';
-
-type TaskInput = Omit<Task, 'supertaskname' | 'planned'>;
 
 export const getAllTasks = () => request<Task[]>('/tasks');
 
@@ -11,10 +9,10 @@ export const getSubtasksById = (id: number) => request<Task[]>(`/tasks/${id}/sub
 
 export const getUndoneTasks = () => request<Task[]>('/tasks?undone=true');
 
-export const insertTask = (task: TaskInput) => request<TaskInput>('/tasks', 'POST', task);
+export const insertTask = (task: RawTaskInput) => request<RawTaskOutput>('/tasks', 'POST', task);
 
-export const updateTask = (task: TaskInput & { id: number }) =>
-	request<TaskInput>(`/tasks/${task.id}`, 'PUT', task);
+export const updateTask = (task: RawTaskInput & { id: number }) =>
+	request<RawTaskOutput>(`/tasks/${task.id}`, 'PUT', task);
 
 export const deleteTask = async (id: number): Promise<boolean> => {
 	await request<void>(`/tasks/${id}`, 'DELETE');

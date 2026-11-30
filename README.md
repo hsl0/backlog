@@ -39,6 +39,10 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
+웹의 API 타입(`web/src/dto/schema.ts`)은 API 서버의 OpenAPI 스키마에서 생성합니다.
+백엔드 DTO나 엔드포인트를 바꾸면 로컬 API 서버(`http://localhost:8000`)를 실행한 상태에서
+`npm run generate:api`를 실행하고 생성된 파일을 함께 커밋합니다. 직접 수정하지 마세요.
+
 `VITE_API_URL`은 빌드 시 적용됩니다. 운영 웹은 `npm run build`로 생성한
 `web/dist`를 정적 호스트에 배포합니다. API 서버의 `CORS_ORIGINS`에는 허용할 웹
 출처를 쉼표로 구분해 지정합니다. 출처에는 스킴·호스트·포트가 포함되며 경로는 없습니다.

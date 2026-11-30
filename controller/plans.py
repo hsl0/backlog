@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Response
 
 from conn import DB
 from dto.fields import DateTimeString
-from dto.plan import RawPlan
+from dto.plan import Plan, RawPlan
 from service import plan
 
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -14,7 +14,7 @@ def get_plans(
     start: DateTimeString | None = None,
     end: DateTimeString | None = None,
     date: DateTimeString | None = None,
-):
+) -> list[Plan]:
     if (start is None) != (end is None) or (
         date is not None and start is not None
     ):
@@ -27,12 +27,12 @@ def get_plans(
 
 
 @router.post("", status_code=201)
-def create_plan(data: RawPlan, connection: DB):
+def create_plan(data: RawPlan, connection: DB) -> RawPlan:
     return plan.insert_plan(connection, data.model_dump(mode="json"))
 
 
 @router.put("/{taskid}/{startdate}")
-def update_plan(taskid: int, startdate: DateTimeString, data: RawPlan, connection: DB):
+def update_plan(taskid: int, startdate: DateTimeString, data: RawPlan, connection: DB) -> RawPlan:
     if taskid != data.taskid:
         raise HTTPException(400, "taskid는 변경할 수 없습니다.")
     return plan.update_plan(connection, taskid, startdate, data.model_dump(mode="json"))

@@ -13,7 +13,7 @@ import { IconCalendarPlus, IconListCheck, IconRepeat } from '@tabler/icons-react
 import { Suspense, use, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { Plan } from '../../dto/Plan';
-import type { Routine } from '../../dto/Routine';
+import type { RoutineOutput } from '../../dto/Routine';
 import type { CalendarEvent } from '../../dto/CalendarEvent';
 import { getPlansBetween, getPlansByDate } from '../../services/plan';
 import { getRoutinesBetween, getRoutinesByDay } from '../../services/routine';
@@ -78,7 +78,7 @@ function planToEvent(plan: Plan): CalendarEvent {
 	};
 }
 
-function routineToEvent(routine: Routine, date: string): CalendarEvent {
+function routineToEvent(routine: RoutineOutput, date: string): CalendarEvent {
 	return {
 		type: 'routine',
 		id: routine.id!,
@@ -92,13 +92,13 @@ function routineToEvent(routine: Routine, date: string): CalendarEvent {
 type WeekData = {
 	weekStart: Date;
 	plans: Promise<Plan[]>;
-	routines: Promise<Routine[]>;
+	routines: Promise<RoutineOutput[]>;
 };
 
 type DayData = {
 	date: Date;
 	plans: Promise<Plan[]>;
-	routines: Promise<Routine[]>;
+	routines: Promise<RoutineOutput[]>;
 };
 
 function makeWeekData(weekStart: Date): WeekData {

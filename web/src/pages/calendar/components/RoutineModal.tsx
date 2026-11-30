@@ -14,7 +14,7 @@ import { IconEdit, IconTrash } from '@tabler/icons-react';
 import { use, useMemo, useState } from 'react';
 import { Suspense } from 'react';
 import type { CalendarEvent } from '../../../dto/CalendarEvent';
-import type { Routine } from '../../../dto/Routine';
+import type { RoutineOutput } from '../../../dto/Routine';
 import { deleteRoutine, getRoutineById, updateRoutine } from '../../../services/routine';
 import { errorMessage } from '../../../utils/error';
 import RoutineForm, { type RoutineFormValues } from '../../../components/forms/RoutineForm';
@@ -54,7 +54,7 @@ function RoutineModalContent({
 	onClose,
 	onUpdate,
 }: {
-	routinePromise: Promise<Routine>;
+	routinePromise: Promise<RoutineOutput>;
 	onClose: () => void;
 	onUpdate?: () => void;
 }) {

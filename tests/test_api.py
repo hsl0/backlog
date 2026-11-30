@@ -14,6 +14,17 @@ END = "2026-11-28T09:00:00"
 TASK = {"estimated": 0.5, "id": None, "name": None, "supertaskid": None, "deadline": None, "done": 0}
 PLAN = {"taskid": 7, "startdate": START, "estimated": 0.5, "done": None}
 ROUTINE = {"day": "MON", "starttime": "09:00:00", "estimated": 0.5, "id": None, "name": None, "startdate": None, "enddate": None}
+FULL_TASK = {**TASK, "id": 7, "supertaskname": None, "planned": 0}
+FULL_PLAN = {**PLAN, "taskname": None}
+# Valid service results per function; responses are now validated against the declared DTOs.
+RESULTS = {
+    "get_all_tasks": [FULL_TASK], "get_undone_tasks": [FULL_TASK], "get_task_by_id": FULL_TASK,
+    "get_subtasks_by_id": [FULL_TASK], "insert_task": {**TASK, "id": 7}, "update_task": {**TASK, "id": 7},
+    "get_plans_by_task_id": [FULL_PLAN], "get_all_plans": [FULL_PLAN], "get_plans_between": [FULL_PLAN],
+    "get_plans_by_date": [FULL_PLAN], "insert_plan": PLAN, "update_plan": PLAN,
+    "get_routines_between": [{**ROUTINE, "id": 7}], "get_routines_by_day": [{**ROUTINE, "id": 7}],
+    "get_routine_by_id": {**ROUTINE, "id": 7}, "insert_routine": {**ROUTINE, "id": 7}, "update_routine": True,
+}
 
 
 @pytest.mark.parametrize("method,url,module,function,body,args,status", [
@@ -41,7 +52,7 @@ ROUTINE = {"day": "MON", "starttime": "09:00:00", "estimated": 0.5, "id": None, 
 def test_rpc_routes(client, monkeypatch, method, url, module, function, body, args, status):
     http, pool = client
     monkeypatch.setattr(task, "get_task_by_id", lambda *_: {"id": 7})
-    result = True if function == "update_routine" else {"rpc": function}
+    result = RESULTS.get(function, True)
     handler = MagicMock(return_value=result)
     monkeypatch.setattr(module, function, handler)
     response = http.request(method, url, json=body) if body is not None else http.request(method, url)

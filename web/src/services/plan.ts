@@ -1,7 +1,5 @@
-import type { Plan } from '../dto/Plan';
+import type { Plan, RawPlanInput, RawPlanOutput } from '../dto/Plan.ts';
 import { request } from '../utils/api.ts';
-
-type PlanInput = Omit<Plan, 'taskname'>;
 
 const planPath = (plan: Pick<Plan, 'taskid' | 'startdate'>) =>
 	`/plans/${plan.taskid}/${encodeURIComponent(plan.startdate)}`;
@@ -17,13 +15,13 @@ export const getPlansByDate = (date: Date): Promise<Plan[]> =>
 export const getPlansByTaskId = (taskId: number): Promise<Plan[]> =>
 	request(`/tasks/${taskId}/plans`);
 
-export const insertPlan = (plan: PlanInput): Promise<PlanInput> =>
+export const insertPlan = (plan: RawPlanInput): Promise<RawPlanOutput> =>
 	request('/plans', 'POST', plan);
 
-export const updatePlan = (originalPlan: PlanInput, newPlan: PlanInput): Promise<PlanInput> =>
+export const updatePlan = (originalPlan: RawPlanInput, newPlan: RawPlanInput): Promise<RawPlanOutput> =>
 	request(planPath(originalPlan), 'PUT', newPlan);
 
-export const deletePlan = async (plan: PlanInput): Promise<boolean> => {
+export const deletePlan = async (plan: RawPlanInput): Promise<boolean> => {
 	await request<void>(planPath(plan), 'DELETE');
 	return true;
 };

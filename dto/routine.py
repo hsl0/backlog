@@ -1,10 +1,13 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from dto.day import Day
 from dto.fields import DateString, Hours, TimeString
 
 
 class Routine(BaseModel):
+    # Responses always include defaulted fields, so the OpenAPI output schema marks them required.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
     day: Day
     starttime: TimeString
     estimated: Hours

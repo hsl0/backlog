@@ -1,1 +1,3 @@
-export type Day = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
+import type { components } from './schema.ts';
+
+export type Day = components['schemas']['Day'];

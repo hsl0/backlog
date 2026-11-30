@@ -1,11 +1,4 @@
-import type { Day } from './Day';
+import type { components } from './schema.ts';
 
-export interface Routine {
-  day: Day;
-  starttime: string;
-  estimated: number;
-  id: number | null;
-  name: string | null;
-  startdate: string | null;
-  enddate: string | null;
-}
+export type RoutineOutput = components['schemas']['Routine-Output'];
+export type RoutineInput = components['schemas']['Routine-Input'];

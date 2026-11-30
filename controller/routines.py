@@ -16,7 +16,7 @@ def get_routines(
     end: DateTimeString | None = None,
     day: Day | None = None,
     date: DateTimeString | None = None,
-):
+) -> list[Routine]:
     if start is not None and end is not None and day is None and date is None:
         return routine.get_routines_between(connection, start, end)
     if day is not None and date is not None and start is None and end is None:
@@ -25,17 +25,17 @@ def get_routines(
 
 
 @router.get("/{id}")
-def get_routine(id: int, connection: DB):
+def get_routine(id: int, connection: DB) -> Routine:
     return routine.get_routine_by_id(connection, id)
 
 
 @router.post("", status_code=201)
-def create_routine(data: Routine, connection: DB):
+def create_routine(data: Routine, connection: DB) -> Routine:
     return routine.insert_routine(connection, data.model_dump(mode="json"))
 
 
 @router.put("/{id}")
-def update_routine(id: int, data: Routine, connection: DB):
+def update_routine(id: int, data: Routine, connection: DB) -> bool:
     return routine.update_routine(connection, {**data.model_dump(mode="json"), "id": id})
 
 
