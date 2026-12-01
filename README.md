@@ -7,13 +7,13 @@ FastAPI API 서버와 React 웹 클라이언트입니다. DB는 PostgreSQL이며
 
 Python 3.11 이상이 필요합니다. 프로젝트 루트에서 실행합니다.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+```bash
+python3 -m venv .venv
+./.venv/Scripts/python3 -m pip install -r requirements.txt
+cp .env.example .env
 # .env에 PostgreSQL 접속 정보를 설정합니다.
-.\.venv\Scripts\alembic.exe upgrade head
-.\.venv\Scripts\python.exe -m uvicorn backlog:app --host 127.0.0.1 --port 8000
+./.venv/Scripts/alembic upgrade head
+./.venv/Scripts/python3 -m uvicorn backlog:app --host 127.0.0.1 --port 8000
 ```
 
 `alembic upgrade head`가 `DB_*`로 지정한 빈 DB에 task, plan, routine, weekdays
@@ -37,30 +37,64 @@ IPv6를 먼저 시도해 연결이 지연될 수 있습니다.
 
 Node.js 24 이상에서 실행합니다. 웹은 API 서버와 별도로 호스팅합니다.
 
-```powershell
+```bash
 cd web
-npm install --package-lock=false
-Copy-Item .env.example .env
+npm ci
+cp .env.example .env
 # VITE_API_URL을 브라우저에서 접근 가능한 API 서버 주소로 설정합니다.
 npm run dev
 ```
 
 웹의 API 타입(`web/src/dto/schema.ts`)은 API 서버의 OpenAPI 스키마에서 생성합니다.
-백엔드 DTO나 엔드포인트를 바꾸면 로컬 API 서버(`http://localhost:8000`)를 실행한 상태에서
-`npm run generate:api`를 실행하고 생성된 파일을 함께 커밋합니다. 직접 수정하지 마세요.
+백엔드 DTO나 엔드포인트를 바꾸면 아래를 실행하고 생성된 `schema.ts`를 함께 커밋합니다.
+`generate:api`는 `export_openapi.py`가 출력한 명세를 파이프로 openapi-typescript에 넘깁니다.
+서버나 DB는 필요 없지만 `python`이 백엔드 가상환경을 가리켜야 합니다.
+`schema.ts`는 직접 수정하지 마세요.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+cd web
+npm run generate:api
+```
 
 `VITE_API_URL`은 빌드 시 적용됩니다. 운영 웹은 `npm run build`로 생성한
 `web/dist`를 정적 호스트에 배포합니다. API 서버의 `CORS_ORIGINS`에는 허용할 웹
 출처를 쉼표로 구분해 지정합니다. 출처에는 스킴·호스트·포트가 포함되며 경로는 없습니다.
 
-현재 저장소의 lockfile에는 일부 전이 의존성이 누락되어 `npm ci`가 실패합니다.
-위 설치 명령은 기존 lockfile을 수정하지 않고 필요한 의존성을 설치합니다.
+## Docker 이미지
+
+전체 스택(Postgres, 마이그레이션, API, 웹)은 Compose로 한 번에 띄웁니다.
+
+```bash
+cp .env.example .env   # DB_PASSWORD 설정
+docker compose up -d --build
+```
+
+웹은 `http://localhost:8080`, API는 `http://localhost:8000`입니다. `up`할 때마다 `migrate`가
+`alembic upgrade head`로 남은 마이그레이션을 적용하고 끝나며, API는 그 뒤에 시작합니다. DB 데이터는 `pgdata` 볼륨에 남으며
+`docker compose down -v`로 지웁니다. Compose는 `.env`의 `DB_HOST`·`CORS_ORIGINS`를 쓰지 않습니다.
+
+이미지를 따로 쓸 때:
+
+```bash
+docker build -t backlog-api .
+docker build -t backlog-web --build-arg VITE_API_URL=http://localhost:8000 web
+
+docker run --rm --env-file .env backlog-api alembic upgrade head
+docker run -d -p 8000:8000 --env-file .env backlog-api
+docker run -d -p 8080:80 backlog-web
+```
+
+API 컨테이너에서 `DB_HOST`는 컨테이너 안에서 접근 가능한 주소여야 합니다
+(같은 Docker 네트워크의 DB 컨테이너 이름, 또는 호스트 DB면 `host.docker.internal`).
+웹 이미지는 `VITE_API_URL`을 빌드 시점에 고정하므로 API 주소가 바뀌면 다시 빌드합니다.
+`CORS_ORIGINS`에 웹 주소(위 예시는 `http://localhost:8080`)를 넣어야 합니다.
 
 ## 검증
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest
+```bash
+./.venv/Scripts/python3 -m pip install -r requirements-dev.txt
+./.venv/Scripts/python3 -m pytest
 cd web
 npm test
 npm run build
@@ -71,12 +105,16 @@ npm run lint
 쿼리와 제약을 확인하려면 마이그레이션한 테스트 DB를 `TEST_DATABASE_URL`로 지정합니다.
 각 테스트는 롤백되어 데이터를 남기지 않습니다.
 
-```powershell
+```bash
 docker run -d --rm --name backlog-pg-test -e POSTGRES_USER=backlog -e POSTGRES_PASSWORD=test -e POSTGRES_DB=backlog -p 55432:5432 postgres:17
-$env:DB_HOST='127.0.0.1'; $env:DB_PORT='55432'; $env:DB_NAME='backlog'; $env:DB_USER='backlog'; $env:DB_PASSWORD='test'
-.\.venv\Scripts\alembic.exe upgrade head
-$env:TEST_DATABASE_URL='postgresql+psycopg://backlog:test@127.0.0.1:55432/backlog'
-.\.venv\Scripts\python.exe -m pytest
+DB_HOST='127.0.0.1'
+DB_PORT='55432'
+DB_NAME='backlog'
+DB_USER='backlog'
+DB_PASSWORD='test'
+./.venv/Scripts/alembic upgrade head
+TEST_DATABASE_URL='postgresql+psycopg://backlog:test@127.0.0.1:55432/backlog'
+./.venv/Scripts/python3 -m pytest
 ```
 
 현재 전체 린트에는 변경하지 않은 화면 파일의 오류 4개와 경고 3개가 남아 있습니다.

@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "watch": "vite build --watch --mode development",
-    "generate:api": "openapi-typescript http://localhost:8000/openapi.json -o src/dto/schema.ts"
+    "generate:api": "python ../export_openapi.py | openapi-typescript -o src/dto/schema.ts"
   },
   "dependencies": {
     "@mantine/core": "^9.1.1",

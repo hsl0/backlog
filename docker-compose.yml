@@ -1,0 +1,70 @@
+# DB_USER / DB_PASSWORD / DB_NAME come from .env (copy .env.example); DB_HOST is fixed to the db service.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_NAME:-backlog}
+      POSTGRES_USER: ${DB_USER:-backlog}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      retries: 30
+
+  # Applies pending migrations on every `up`, then exits; already-applied ones are skipped.
+  migrate:
+    image: backlog-api
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    networks: [backend]
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-backlog}
+      DB_USER: ${DB_USER:-backlog}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: backlog-api
+    build: .
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-backlog}
+      DB_USER: ${DB_USER:-backlog}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      CORS_ORIGINS: http://localhost:8080
+    ports:
+      - "8000:8000"
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "python", "healthcheck.py"]
+      interval: 10s
+      start_period: 10s
+      start_interval: 1s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    image: backlog-web
+    build:
+      context: web
+      args:
+        VITE_API_URL: http://localhost:8000
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
