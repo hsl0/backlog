@@ -31,6 +31,9 @@ on:
       - .github/workflows/docker-compose.yml
       - docker-compose.yml
 
+  # 수동 실행: Actions 탭의 "Run workflow" (선택한 브랜치를 같은 검증을 거쳐 배포)
+  workflow_dispatch:
+
 env:
   # Use docker.io for Docker Hub if empty
   REGISTRY: ghcr.io
