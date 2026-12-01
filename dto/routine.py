@@ -1,7 +1,7 @@
 from pydantic import BaseModel, ConfigDict
 
 from dto.day import Day
-from dto.fields import DateString, Hours, TimeString
+from dto.fields import DateString, Hours, StartOffset
 
 
 class Routine(BaseModel):
@@ -9,7 +9,7 @@ class Routine(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     day: Day
-    starttime: TimeString
+    starttime: StartOffset
     estimated: Hours
     id: int | None = None
     name: str | None = None

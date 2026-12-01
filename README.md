@@ -1,7 +1,7 @@
 # Backlog
 
-FastAPI API 서버와 React 웹 클라이언트입니다. 기존 Oracle SQL과 날짜 처리,
-조회 조건, DB 삭제 제약을 유지합니다. 계정·인증은 아직 제공하지 않습니다.
+FastAPI API 서버와 React 웹 클라이언트입니다. DB는 PostgreSQL이며 스키마는 Alembic
+마이그레이션으로 관리합니다. 계정·인증은 아직 제공하지 않습니다.
 
 ## API 서버
 
@@ -11,13 +11,19 @@ Python 3.11 이상이 필요합니다. 프로젝트 루트에서 실행합니다
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
-# .env에 별도로 준비한 Oracle DB 접속 정보를 설정합니다.
+# .env에 PostgreSQL 접속 정보를 설정합니다.
+.\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\python.exe -m uvicorn backlog:app --host 127.0.0.1 --port 8000
 ```
 
-`DB_NAME`은 Oracle 서비스 이름입니다. 기존 task, plan, routine 테이블과
-task_plan 뷰 및 ID 생성·외래 키 설정을 갖춘 DB가 필요합니다. 서버는 스키마를
-생성하거나 기존 데이터를 이관하지 않습니다.
+`alembic upgrade head`가 `DB_*`로 지정한 빈 DB에 task, plan, routine, weekdays
+테이블을 만듭니다. 스키마를 바꿀 때는 `model/`을 수정하고 `alembic/versions/`에
+마이그레이션을 추가합니다. Oracle의 기존 데이터는 이관하지 않습니다.
+Windows에서는 `DB_HOST`에 `localhost` 대신 `127.0.0.1`을 쓰세요. `localhost`는
+IPv6를 먼저 시도해 연결이 지연될 수 있습니다.
+
+서버는 시각을 UTC로만 주고받습니다. 시간대 변환과 표시는 웹이 사용자가 설정한
+시간대로 처리합니다. 자세한 형식은 [API 문서](docs/API.md)를 참고하세요.
 
 연결 풀은 프로세스마다 생성되고 각 요청은 독립된 연결과 트랜잭션을 사용합니다.
 성공 응답 전에 커밋하며 실패하면 롤백합니다. `GET /health`는 DB에 실제 질의를
@@ -61,8 +67,17 @@ npm run build
 npm run lint
 ```
 
-자동 테스트는 Oracle 연결을 대체하며 실제 DB에 접근하지 않습니다. 실제 Oracle
-CRUD와 DB 제약 동작은 별도 테스트 DB에서 확인해야 합니다.
+기본 테스트는 DB 연결을 대체하며 실제 DB에 접근하지 않습니다. 실제 PostgreSQL에서
+쿼리와 제약을 확인하려면 마이그레이션한 테스트 DB를 `TEST_DATABASE_URL`로 지정합니다.
+각 테스트는 롤백되어 데이터를 남기지 않습니다.
+
+```powershell
+docker run -d --rm --name backlog-pg-test -e POSTGRES_USER=backlog -e POSTGRES_PASSWORD=test -e POSTGRES_DB=backlog -p 55432:5432 postgres:17
+$env:DB_HOST='127.0.0.1'; $env:DB_PORT='55432'; $env:DB_NAME='backlog'; $env:DB_USER='backlog'; $env:DB_PASSWORD='test'
+.\.venv\Scripts\alembic.exe upgrade head
+$env:TEST_DATABASE_URL='postgresql+psycopg://backlog:test@127.0.0.1:55432/backlog'
+.\.venv\Scripts\python.exe -m pytest
+```
 
 현재 전체 린트에는 변경하지 않은 화면 파일의 오류 4개와 경고 3개가 남아 있습니다.
 이번에 변경한 프런트엔드 파일의 린트와 프로덕션 빌드는 통과했습니다.

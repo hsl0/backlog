@@ -2,12 +2,19 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-import oracledb
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import (
+    DBAPIError,
+    IntegrityError,
+    InterfaceError,
+    OperationalError,
+    SQLAlchemyError,
+    TimeoutError as PoolTimeoutError,
+)
 from starlette.exceptions import HTTPException
 
 from controller import plans, routines, tasks
@@ -25,7 +32,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        app.state.pool.close()
+        app.state.pool.dispose()
 
 
 app = FastAPI(title="Backlog API", lifespan=lifespan)
@@ -63,14 +70,13 @@ async def not_found(request: Request, exc: NotFoundError):
     return JSONResponse(status_code=404, content={"errorText": str(exc)})
 
 
-@app.exception_handler(oracledb.Error)
-async def database_error(request: Request, exc: oracledb.Error):
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request: Request, exc: SQLAlchemyError):
     logger.exception("Database operation failed")
-    detail = exc.args[0] if exc.args else None
-    if isinstance(exc, oracledb.IntegrityError):
+    if isinstance(exc, IntegrityError):
         status, message = 409, "데이터베이스 제약 조건에 위배됩니다."
-    elif isinstance(exc, (oracledb.OperationalError, oracledb.InterfaceError)) or (
-        getattr(detail, "full_code", None) == "DPY-4011"
+    elif isinstance(exc, (OperationalError, InterfaceError, PoolTimeoutError)) or (
+        isinstance(exc, DBAPIError) and exc.connection_invalidated
     ):
         status, message = 503, "데이터베이스에 연결할 수 없습니다."
     else:

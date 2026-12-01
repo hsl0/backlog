@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+from sqlalchemy.dialects import postgresql
 from fastapi.testclient import TestClient
 
 import backlog
@@ -11,14 +12,16 @@ class Connection:
         self.commit = MagicMock(side_effect=commit_error)
         self.rollback = MagicMock()
         self.close = MagicMock()
-        self.cur = MagicMock()
-        self.cur.__enter__.return_value = self.cur
-        self.cur.rowcount = 1
-        self.cur.fetchall.return_value = []
-        self.cur.fetchone.return_value = None
+        self.rows = []
+        self.result = MagicMock()
+        self.result.__iter__.side_effect = lambda: iter(self.rows)
+        self.result.first.return_value = None
+        self.result.rowcount = 1
+        self.execute = MagicMock(return_value=self.result)
 
-    def cursor(self):
-        return self.cur
+    def statement(self):
+        """SQL of the last executed statement, compiled for Postgres."""
+        return self.execute.call_args.args[0].compile(dialect=postgresql.dialect())
 
     def __enter__(self):
         return self
@@ -32,9 +35,9 @@ class Pool:
         self.connections = []
         self.error = None
         self.commit_error = None
-        self.close = MagicMock()
+        self.dispose = MagicMock()
 
-    def acquire(self):
+    def connect(self):
         if self.error:
             raise self.error
         connection = Connection(self.commit_error)
@@ -48,7 +51,7 @@ def client(monkeypatch):
     monkeypatch.setattr(backlog, "create_pool", lambda: pool)
     with TestClient(backlog.app, raise_server_exceptions=False) as client:
         yield client, pool
-    pool.close.assert_called_once()
+    pool.dispose.assert_called_once()
 
 
 @pytest.fixture

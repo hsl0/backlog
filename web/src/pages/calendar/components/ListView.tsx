@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { CalendarEvent } from '../../../dto/CalendarEvent';
 import AddEventMenu from './AddEventMenu';
 import EventCard from './EventCard';
+import { today } from '../../../utils/time.ts';
 import styles from '../Calendar.module.css';
 
 const DAY_NAMES_KO = ['일', '월', '화', '수', '목', '금', '토'];
@@ -46,11 +47,6 @@ function parseDroppedTask(event: DragEvent): {
 	}
 }
 
-function getTodayStr(): string {
-	const d = new Date();
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export default function ListView({
 	events,
 	weekDates,
@@ -61,7 +57,7 @@ export default function ListView({
 	draggedTask,
 }: Props) {
 	const isWeekView = weekDates.length > 1;
-	const todayStr = getTodayStr();
+	const todayStr = today();
 	const [dragOverDate, setDragOverDate] = useState<string | null>(null);
 
 	if (!isWeekView) {

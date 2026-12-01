@@ -1,7 +1,6 @@
-from conn import get_cursor
+from sqlalchemy import text
 
 
 def wait_db_connection(connection):
-    with get_cursor(connection) as cur:
-        cur.execute("SELECT 1 FROM dual")
-        return True
+    connection.execute(text("SELECT 1"))
+    return True

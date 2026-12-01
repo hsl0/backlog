@@ -1,11 +1,10 @@
+import { fromUtc, today } from './time.ts';
+
 const WINDOW_DAYS = 14;
 
 export function daysUntilDeadline(iso: string): number {
-	const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-	const deadline = new Date(y, m - 1, d);
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
-	return Math.ceil((deadline.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+	// Both are user-zone calendar dates; Date.parse reads 'YYYY-MM-DD' as UTC midnight, so the difference is whole days.
+	return Math.round((Date.parse(fromUtc(iso).date) - Date.parse(today())) / (1000 * 60 * 60 * 24));
 }
 
 export function deadlineBarProps(iso: string): { value: number; color: string; label: string } {

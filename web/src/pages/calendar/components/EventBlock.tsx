@@ -1,5 +1,6 @@
 import { Text, Tooltip } from '@mantine/core';
 import type { CalendarEvent } from '../../../dto/CalendarEvent';
+import { isPast } from '../../../utils/time.ts';
 import styles from '../Calendar.module.css';
 
 const HOUR_HEIGHT = 60;
@@ -14,8 +15,7 @@ export default function EventBlock({ event, gridStartHour, onClick }: Props) {
 	const [sh, sm] = event.startTime.split(':').map(Number);
 	const top = (sh * 60 + sm - gridStartHour * 60) * (HOUR_HEIGHT / 60);
 	const height = Math.max(event.estimated * HOUR_HEIGHT, 18);
-	const [y, mo, day] = event.date.split('-').map(Number);
-	const passed = new Date(y, mo - 1, day, sh, sm) < new Date();
+	const passed = isPast(event.date, event.startTime);
 	const completed = event.type === 'plan' && event.done != null && event.done >= event.estimated;
 	const partial = event.type === 'plan' && event.done != null && event.done > 0 && event.done < event.estimated;
 	const color =

@@ -1,163 +1,89 @@
-from datetime import datetime, date, time
+from datetime import date, datetime, timedelta
 
-from conn import get_cursor
-from service.errors import NotFoundError
+from sqlalchemy import DateTime, and_, delete, insert, or_, select, update
+
 from dto.routine import Routine
-from dto.day import Day
-from util import parse_tz
-
-
-def _to_time_str(val) -> str:
-    """Oracle DATE(time) → 'HH:MM:SS' 문자열"""
-    if isinstance(val, datetime):
-        return val.strftime("%H:%M:%S")
-    if isinstance(val, time):
-        return val.strftime("%H:%M:%S")
-    return str(val)[:8]
-
-
-def _to_date_str(val) -> str | None:
-    """Oracle DATE → 'YYYY-MM-DD' 문자열, None 허용"""
-    if val is None:
-        return None
-    if isinstance(val, datetime):
-        return val.strftime("%Y-%m-%d")
-    if isinstance(val, date):
-        return val.strftime("%Y-%m-%d")
-    s = str(val)
-    return s[:10] if len(s) >= 10 else None
+from model.routine import RoutineTable as routine
+from service.errors import NotFoundError
 
 
 def _tuple_to_routine(
     id: int,
     name: str | None,
-    day: Day,
-    starttime,
-    estimated: int,
-    startdate,
-    enddate,
+    day: str,
+    starttime: timedelta,
+    estimated: float,
+    startdate: date | None,
+    enddate: date | None,
 ) -> Routine:
     return Routine(
         day=day,
-        starttime=_to_time_str(starttime),
+        starttime=int(starttime.total_seconds()),
         estimated=estimated,
         id=id,
         name=name,
-        startdate=_to_date_str(startdate),
-        enddate=_to_date_str(enddate),
+        startdate=startdate.isoformat() if startdate else None,
+        enddate=enddate.isoformat() if enddate else None,
     )
+
+
+def _date(value: str | None) -> date | None:
+    return date.fromisoformat(value) if value else None
 
 
 def get_routine_by_id(connection, id: int) -> dict:
-    sql = """
-        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
-        FROM routine
-        WHERE routineid = :1
-    """
-    vals = (id,)
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Routine {id} not found")
-        return _tuple_to_routine(*row).model_dump()
+    stmt = (
+        select(routine.routineid, routine.routinename, routine.day, routine.starttime, routine.estimated, routine.startdate, routine.enddate)
+        .select_from(routine)
+        .where(routine.routineid == id)
+    )
+    row = connection.execute(stmt).first()
+    if row is None:
+        raise NotFoundError(f"Routine {id} not found")
+    return _tuple_to_routine(*row).model_dump()
 
 
-def get_routines_between(connection, start_date: str, end_date: str) -> list[dict]:
-    sql = """
-        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
-        FROM routine
-        WHERE (startdate < :1) AND (:2 < enddate)
-    """
-    vals = (parse_tz(start_date), parse_tz(end_date))
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        return [_tuple_to_routine(*row).model_dump() for row in cur.fetchall()]
-
-
-def get_routines_by_day(connection, day: Day, target_date: str) -> list[dict]:
-    sql = """
-        SELECT routineid, routinename, day, starttime, estimated, startdate, enddate
-        FROM routine
-        WHERE (day = :1) AND (:2 BETWEEN startdate AND enddate)
-    """
-    vals = (day, parse_tz(target_date))
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        return [_tuple_to_routine(*row).model_dump() for row in cur.fetchall()]
+def get_routines_between(connection, start: str, end: str) -> list[dict]:
+    # Occurrence instant = anchor date 00:00 UTC + starttime; NULL bounds are open.
+    # precedence=8 keeps `(date + interval) AT TIME ZONE` grouped; Postgres binds AT TIME ZONE tighter than `+`.
+    stmt = (
+        select(routine.routineid, routine.routinename, routine.day, routine.starttime, routine.estimated, routine.startdate, routine.enddate)
+        .select_from(routine)
+        .where(and_(
+            or_(routine.startdate.is_(None), (routine.startdate + routine.starttime).op("AT TIME ZONE", precedence=8, return_type=DateTime(timezone=True))("UTC") < datetime.fromisoformat(end)),
+            or_(routine.enddate.is_(None), (routine.enddate + routine.starttime).op("AT TIME ZONE", precedence=8, return_type=DateTime(timezone=True))("UTC") >= datetime.fromisoformat(start)),
+        ))
+    )
+    return [_tuple_to_routine(*row).model_dump() for row in connection.execute(stmt)]
 
 
 def insert_routine(connection, data: dict) -> dict:
-    routine = Routine.model_validate(data)
-    sql = """
-        INSERT INTO routine (routineid, routinename, day, starttime, estimated, startdate, enddate)
-        VALUES (:1, :2, :3, :4, :5, :6, :7)
-        RETURNING routineid INTO :8
-    """
-
-    with get_cursor(connection) as cur:
-        newid = cur.var(int)
-        vals = (
-            routine.id,
-            routine.name,
-            routine.day,
-            routine.starttime,
-            routine.estimated,
-            routine.startdate,
-            routine.enddate,
-            newid,
-        )
-
-        cur.execute(sql, vals)
-
-        (routine.id,) = newid.getvalue()
-
-        return routine.model_dump()
+    new = Routine.model_validate(data)
+    new.id = connection.execute(
+        insert(routine)
+        .values(routinename=new.name, day=new.day, starttime=timedelta(seconds=new.starttime), estimated=new.estimated, startdate=_date(new.startdate), enddate=_date(new.enddate))
+        .returning(routine.routineid)
+    ).scalar_one()
+    return new.model_dump()
 
 
 def update_routine(connection, data: dict) -> bool:
-    routine = Routine.model_validate(data)
-    sql = """
-        UPDATE routine
-        SET routinename = :2,
-            day = :3,
-            starttime = :4,
-            estimated = :5,
-            startdate = :6,
-            enddate = :7
-        WHERE routineid = :1
-    """
-    vals = (
-        routine.id,
-        routine.name,
-        routine.day,
-        routine.starttime,
-        routine.estimated,
-        routine.startdate,
-        routine.enddate,
+    new = Routine.model_validate(data)
+    result = connection.execute(
+        update(routine)
+        .values(routinename=new.name, day=new.day, starttime=timedelta(seconds=new.starttime), estimated=new.estimated, startdate=_date(new.startdate), enddate=_date(new.enddate))
+        .where(routine.routineid == new.id)
     )
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        if cur.rowcount == 0:
-            raise NotFoundError("Routine not found")
-
-        return True
+    if result.rowcount == 0:
+        raise NotFoundError("Routine not found")
+    return True
 
 
 def delete_routine(connection, id: int) -> bool:
-    sql = """
-        DELETE FROM routine
-        WHERE routineid = :1
-    """
-    vals = (id,)
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        if cur.rowcount == 0:
-            raise NotFoundError("Routine not found")
-
-        return True
+    result = connection.execute(
+        delete(routine)
+        .where(routine.routineid == id)
+    )
+    if result.rowcount == 0:
+        raise NotFoundError("Routine not found")
+    return True

@@ -21,6 +21,7 @@ import { getTaskById } from '../../../services/task';
 import { deletePlan, getPlansByTaskId, updatePlan } from '../../../services/plan';
 import { errorMessage } from '../../../utils/error';
 import { deadlineBarProps } from '../../../utils/deadline';
+import { fromUtc, toUtc } from '../../../utils/time.ts';
 import type { Task } from '../../../dto/Task';
 import type { Plan } from '../../../dto/Plan';
 import PlanForm, { type PlanFormValues } from '../../../components/forms/PlanForm';
@@ -40,7 +41,7 @@ function formatPlanDateLabel(isoDate: string): string {
 }
 
 function formatDeadline(iso: string): string {
-	const [, m, d] = iso.slice(0, 10).split('-').map(Number);
+	const [, m, d] = fromUtc(iso).date.split('-').map(Number);
 	return `${m}월 ${d}일`;
 }
 
@@ -75,8 +76,8 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 	const currentPlan =
 		plans.find((p) =>
 			committedStartdate
-				? p.startdate.slice(0, 16) === committedStartdate.slice(0, 16)
-				: p.startdate.slice(0, 10) === event.date && p.startdate.slice(11, 16) === event.startTime,
+				? p.startdate === committedStartdate
+				: fromUtc(p.startdate).date === event.date && fromUtc(p.startdate).time === event.startTime,
 		);
 
 	const displayedTaskDone = committedTaskDone ?? task.done;
@@ -88,7 +89,7 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 
 
 	const displayEstimated = committedEstimated ?? currentPlan?.estimated ?? event.estimated;
-	const displayTime = committedStartdate?.slice(11, 16) ?? event.startTime;
+	const displayTime = committedStartdate ? fromUtc(committedStartdate).time : event.startTime;
 
 	const barRef = useRef<HTMLDivElement>(null);
 	const [isDragging, setIsDragging] = useState(false);
@@ -207,7 +208,7 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 		setSavingPlan(true);
 		setSaveError(null);
 		try {
-			const newStartdate = `${values.date}T${values.time}:00`;
+			const newStartdate = toUtc(values.date, values.time);
 			await updatePlan(
 				{
 					taskid: currentPlan.taskid,
@@ -277,8 +278,8 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 				{editingPlan ? (
 					<PlanForm
 						initialValues={{
-							date: currentPlan?.startdate.slice(0, 10) ?? '',
-							time: currentPlan?.startdate.slice(11, 16) ?? '',
+							date: currentPlan ? fromUtc(currentPlan.startdate).date : '',
+							time: currentPlan ? fromUtc(currentPlan.startdate).time : '',
 						}}
 						estimated={editEstimated}
 						onEstimatedChange={setEditEstimated}
@@ -292,7 +293,7 @@ function PlanModalContent({ event, taskPromise, plansPromise, onClose, onUpdate,
 				<Group gap={4} align="center" justify="space-between">
 					<Group gap={4} align="center">
 						<Text size="sm" fw={500}>
-							{formatPlanDateLabel(committedStartdate?.slice(0, 10) ?? event.date)}
+							{formatPlanDateLabel(committedStartdate ? fromUtc(committedStartdate).date : event.date)}
 						</Text>
 						{displayedDone != null && displayedDone > 0 ? (
 							<Badge

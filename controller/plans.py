@@ -13,14 +13,9 @@ def get_plans(
     connection: DB,
     start: DateTimeString | None = None,
     end: DateTimeString | None = None,
-    date: DateTimeString | None = None,
 ) -> list[Plan]:
-    if (start is None) != (end is None) or (
-        date is not None and start is not None
-    ):
-        raise HTTPException(422, "start와 end 또는 date 중 하나만 지정하세요.")
-    if date is not None:
-        return plan.get_plans_by_date(connection, date)
+    if (start is None) != (end is None):
+        raise HTTPException(422, "start와 end를 함께 지정하세요.")
     if start is not None:
         return plan.get_plans_between(connection, start, end)
     return plan.get_all_plans(connection)

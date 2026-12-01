@@ -8,16 +8,16 @@ import * as plans from '../src/services/plan.ts';
 import * as routines from '../src/services/routine.ts';
 
 afterEach(() => mock.restoreAll());
+// Pin the OS zone so UTC conversions are deterministic.
+process.env.TZ = 'Asia/Seoul';
 
 test('all existing service functions use the REST contract', async () => {
 	const task = { id: 7, name: null, supertaskid: null, deadline: null, estimated: 0.5, done: 0 };
-	const plan = { taskid: 7, startdate: '2026-11-21T09:00:00+09:00', estimated: 0.5, done: null };
-	const moved = { ...plan, startdate: '2026-11-22T10:00:00' };
-	const routine = { id: 7, name: null, day: 'MON' as const, starttime: '09:00:00', estimated: 0.5, startdate: null, enddate: null };
-	const start = new Date('2026-11-21T00:00:00+09:00');
-	const end = new Date('2026-11-28T00:00:00+09:00');
-	const range = new URLSearchParams({ start: start.toISOString(), end: end.toISOString() });
-	const day = new URLSearchParams({ date: start.toISOString() });
+	const plan = { taskid: 7, startdate: '2026-11-21T00:00:00Z', estimated: 0.5, done: null };
+	const moved = { ...plan, startdate: '2026-11-22T01:00:00Z' };
+	const routine = { id: 7, name: null, day: 'MON' as const, starttime: 0, estimated: 0.5, startdate: null, enddate: null };
+	// Seoul dates 11-21..11-28 → UTC instants of Seoul midnight
+	const range = new URLSearchParams({ start: '2026-11-20T15:00:00Z', end: '2026-11-27T15:00:00Z' });
 	const planPath = `/plans/7/${encodeURIComponent(plan.startdate)}`;
 	const calls: { url: string; method: string; body: unknown }[] = [];
 	mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
@@ -36,14 +36,12 @@ test('all existing service functions use the REST contract', async () => {
 		[() => tasks.updateTask(task), 'PUT', '/tasks/7', task],
 		[() => tasks.deleteTask(7), 'DELETE', '/tasks/7'],
 		[plans.getAllPlans, 'GET', '/plans'],
-		[() => plans.getPlansBetween(start, end), 'GET', `/plans?${range}`],
-		[() => plans.getPlansByDate(start), 'GET', `/plans?${day}`],
+		[() => plans.getPlansBetween('2026-11-21', '2026-11-28'), 'GET', `/plans?${range}`],
 		[() => plans.getPlansByTaskId(7), 'GET', '/tasks/7/plans'],
 		[() => plans.insertPlan(plan), 'POST', '/plans', plan],
 		[() => plans.updatePlan(plan, moved), 'PUT', planPath, moved],
 		[() => plans.deletePlan(plan), 'DELETE', planPath],
-		[() => routines.getRoutinesBetween(start, end), 'GET', `/routines?${range}`],
-		[() => routines.getRoutinesByDay('MON', start), 'GET', `/routines?${new URLSearchParams({ day: 'MON', date: start.toISOString() })}`],
+		[() => routines.getRoutinesBetween('2026-11-21', '2026-11-28'), 'GET', `/routines?${range}`],
 		[() => routines.getRoutineById(7), 'GET', '/routines/7'],
 		[() => routines.insertRoutine(routine), 'POST', '/routines', routine],
 		[() => routines.updateRoutine(routine), 'PUT', '/routines/7', routine],

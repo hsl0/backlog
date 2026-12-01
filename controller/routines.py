@@ -1,27 +1,16 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Response
 
 from conn import DB
 from dto.fields import DateTimeString
 from dto.routine import Routine
-from dto.day import Day
 from service import routine
 
 router = APIRouter(prefix="/routines", tags=["routines"])
 
 
 @router.get("")
-def get_routines(
-    connection: DB,
-    start: DateTimeString | None = None,
-    end: DateTimeString | None = None,
-    day: Day | None = None,
-    date: DateTimeString | None = None,
-) -> list[Routine]:
-    if start is not None and end is not None and day is None and date is None:
-        return routine.get_routines_between(connection, start, end)
-    if day is not None and date is not None and start is None and end is None:
-        return routine.get_routines_by_day(connection, day, date)
-    raise HTTPException(422, "start와 end 또는 day와 date를 지정하세요.")
+def get_routines(connection: DB, start: DateTimeString, end: DateTimeString) -> list[Routine]:
+    return routine.get_routines_between(connection, start, end)
 
 
 @router.get("/{id}")

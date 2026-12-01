@@ -17,20 +17,14 @@ import { getTaskById, getUndoneTasks, insertTask } from '../../../services/task'
 import type { Plan } from '../../../dto/Plan';
 import type { Task } from '../../../dto/Task';
 import { errorMessage } from '../../../utils/error';
+import { fromUtc, today, toUtc } from '../../../utils/time.ts';
 import PlanForm, { type PlanFormValues } from '../../../components/forms/PlanForm';
 
 const CREATE_TASK_VALUE = '__create_task__';
 
-function formatDateInputValue(date: Date): string {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${year}-${month}-${day}`;
-}
-
 function formatDeadline(deadline: string | null): string | null {
 	if (!deadline) return null;
-	const [, month, day] = deadline.slice(0, 10).split('-').map(Number);
+	const [, month, day] = fromUtc(deadline).date.split('-').map(Number);
 	return `${month}/${day}`;
 }
 
@@ -203,7 +197,7 @@ function AddPlanModalContent({
 			}
 			await insertPlan({
 				taskid: resolvedTaskId,
-				startdate: `${values.date}T${values.time}:00`,
+				startdate: toUtc(values.date, values.time),
 				estimated: estimatedNum,
 				done: null,
 			});
@@ -453,7 +447,7 @@ function AddPlanModalContent({
 			)}
 			<PlanForm
 				initialValues={{
-					date: initialValues.date ?? formatDateInputValue(new Date()),
+					date: initialValues.date ?? today(),
 					time: initialValues.time ?? '09:00',
 				}}
 				estimated={estimated}

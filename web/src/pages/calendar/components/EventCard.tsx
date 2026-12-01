@@ -1,17 +1,12 @@
 import { Badge, Card, Group, Text } from '@mantine/core';
 import { IconClock } from '@tabler/icons-react';
 import type { CalendarEvent } from '../../../dto/CalendarEvent';
+import { isPast } from '../../../utils/time.ts';
 import styles from '../Calendar.module.css';
-
-function hasPassed(date: string, startTime: string): boolean {
-	const [y, m, d] = date.split('-').map(Number);
-	const [h, min] = startTime.split(':').map(Number);
-	return new Date(y, m - 1, d, h, min) < new Date();
-}
 
 function planBadge(event: CalendarEvent) {
 	if (event.type !== 'plan') return null;
-	const passed = hasPassed(event.date, event.startTime);
+	const passed = isPast(event.date, event.startTime);
 	if (event.done != null && event.done > 0) {
 		if (event.done >= event.estimated)
 			return <Badge size="xs" color="green" variant="light">완료</Badge>;

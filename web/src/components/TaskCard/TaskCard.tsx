@@ -3,6 +3,7 @@ import { IconSubtask } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import type { Task } from '../../dto/Task';
 import { deadlineBarProps } from '../../utils/deadline';
+import { fromUtc } from '../../utils/time.ts';
 import styles from './TaskCard.module.css';
 
 export type DraggedTask = {
@@ -11,7 +12,7 @@ export type DraggedTask = {
 };
 
 function formatDeadline(iso: string): string {
-	const [, m, d] = iso.slice(0, 10).split('-').map(Number);
+	const [, m, d] = fromUtc(iso).date.split('-').map(Number);
 	return `~${m}/${d}`;
 }
 

@@ -254,7 +254,7 @@ export interface components {
         "Routine-Input": {
             day: components["schemas"]["Day"];
             /** Starttime */
-            starttime: string;
+            starttime: number;
             /** Estimated */
             estimated: number;
             /** Id */
@@ -270,7 +270,7 @@ export interface components {
         "Routine-Output": {
             day: components["schemas"]["Day"];
             /** Starttime */
-            starttime: string;
+            starttime: number;
             /** Estimated */
             estimated: number;
             /** Id */
@@ -555,7 +555,6 @@ export interface operations {
             query?: {
                 start?: string | null;
                 end?: string | null;
-                date?: string | null;
             };
             header?: never;
             path?: never;
@@ -684,11 +683,9 @@ export interface operations {
     };
     get_routines_routines_get: {
         parameters: {
-            query?: {
-                start?: string | null;
-                end?: string | null;
-                day?: components["schemas"]["Day"] | null;
-                date?: string | null;
+            query: {
+                start: string;
+                end: string;
             };
             header?: never;
             path?: never;

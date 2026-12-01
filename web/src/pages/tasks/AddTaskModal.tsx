@@ -2,6 +2,7 @@ import { Modal } from '@mantine/core';
 import { useState, useEffect } from 'react';
 import { getAllTasks, insertTask } from '../../services/task';
 import { errorMessage } from '../../utils/error';
+import { toUtc } from '../../utils/time.ts';
 import TaskForm, { type TaskFormValues } from '../../components/forms/TaskForm';
 
 interface Props {
@@ -37,7 +38,7 @@ export default function AddTaskModal({ opened, onClose, onCreated, supertaskId }
 				id: null,
 				name: values.name || null,
 				estimated: Number(values.estimated) || 0,
-				deadline: values.deadline || null,
+				deadline: values.deadline ? toUtc(values.deadline) : null,
 				supertaskid: values.supertaskid ?? supertaskId ?? null,
 				done: 0,
 			});

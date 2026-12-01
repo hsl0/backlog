@@ -18,6 +18,7 @@ import { getAllTasks, getTaskById, getUndoneTasks } from '../../services/task';
 import TaskModal from './TaskModal';
 import AddTaskModal from './AddTaskModal';
 import PlanModal from '../calendar/components/PlanModal';
+import { fromUtc } from '../../utils/time.ts';
 import styles from './Tasks.module.css';
 import { ErrorBoundary } from 'react-error-boundary';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
@@ -206,8 +207,8 @@ export function TasksPanel({
 						type: 'plan',
 						id: selectedPlan.taskid,
 						name: selectedPlan.taskname ?? '(이름 없음)',
-						date: selectedPlan.startdate.slice(0, 10),
-						startTime: selectedPlan.startdate.slice(11, 16),
+						date: fromUtc(selectedPlan.startdate).date,
+						startTime: fromUtc(selectedPlan.startdate).time,
 						estimated: selectedPlan.estimated,
 						done: selectedPlan.done,
 					}}

@@ -15,8 +15,8 @@ import { ErrorBoundary } from 'react-error-boundary';
 import type { Plan } from '../../dto/Plan';
 import type { RoutineOutput } from '../../dto/Routine';
 import type { CalendarEvent } from '../../dto/CalendarEvent';
-import { getPlansBetween, getPlansByDate } from '../../services/plan';
-import { getRoutinesBetween, getRoutinesByDay } from '../../services/routine';
+import { getPlansBetween } from '../../services/plan';
+import { getRoutinesBetween } from '../../services/routine';
 import { getTaskById } from '../../services/task';
 import ErrorMessage from '../../components/ErrorMessage/ErrorMessage';
 import CalendarNav from './components/CalendarNav';
@@ -35,7 +35,7 @@ import AddRoutineModal, {
 } from './components/AddRoutineModal';
 import type { Task } from '../../dto/Task';
 import type { ViewScope } from './components/CalendarNav';
-import type { Day } from '../../dto/Day';
+import { addDays, fromUtc, routineOccurrences, today, weekStart } from '../../utils/time.ts';
 import styles from './Calendar.module.css';
 
 type DisplayMode = 'list' | 'timetable';
@@ -44,66 +44,54 @@ type DraggedTask = {
 	estimated: number;
 };
 
-const DAY_ORDER: Day[] = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+// All dates here are 'YYYY-MM-DD' in the user's time zone (see utils/time.ts).
 
-function toDateStr(date: Date): string {
-	return date.toLocaleDateString('sv');
-}
-
-function parseDateStr(value: string): Date | null {
-	const [year, month, day] = value.split('-').map(Number);
-	if (!year || !month || !day) {
-		return null;
-	}
+/** A Date carrying the same y/m/d fields, for components that format Date objects. */
+function toCalendarDate(date: string): Date {
+	const [year, month, day] = date.split('-').map(Number);
 	return new Date(year, month - 1, day);
 }
 
-function getWeekStart(date: Date): Date {
-	const d = new Date(date);
-	d.setDate(d.getDate() - d.getDay());
-	d.setHours(0, 0, 0, 0);
-	return d;
-}
-
 function planToEvent(plan: Plan): CalendarEvent {
-	const dt = new Date(plan.startdate);
+	const { date, time } = fromUtc(plan.startdate);
 	return {
 		type: 'plan',
 		id: plan.taskid,
 		name: plan.taskname ?? '(이름 없음)',
-		date: toDateStr(dt),
-		startTime: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+		date,
+		startTime: time,
 		estimated: plan.estimated,
 		done: plan.done,
 	};
 }
 
-function routineToEvent(routine: RoutineOutput, date: string): CalendarEvent {
-	return {
-		type: 'routine',
-		id: routine.id!,
-		name: routine.name ?? '(이름 없음)',
-		date,
-		startTime: routine.starttime.slice(0, 5),
-		estimated: routine.estimated,
-	};
+function routineEvents(routines: RoutineOutput[], from: string, to: string): CalendarEvent[] {
+	return routines.flatMap((routine) =>
+		routineOccurrences(routine, from, to).map(({ date, time }) => ({
+			type: 'routine' as const,
+			id: routine.id!,
+			name: routine.name ?? '(이름 없음)',
+			date,
+			startTime: time,
+			estimated: routine.estimated,
+		})),
+	);
 }
 
 type WeekData = {
-	weekStart: Date;
+	weekStart: string;
 	plans: Promise<Plan[]>;
 	routines: Promise<RoutineOutput[]>;
 };
 
 type DayData = {
-	date: Date;
+	date: string;
 	plans: Promise<Plan[]>;
 	routines: Promise<RoutineOutput[]>;
 };
 
-function makeWeekData(weekStart: Date): WeekData {
-	const weekEnd = new Date(weekStart);
-	weekEnd.setDate(weekStart.getDate() + 7);
+function makeWeekData(weekStart: string): WeekData {
+	const weekEnd = addDays(weekStart, 7);
 	return {
 		weekStart,
 		plans: getPlansBetween(weekStart, weekEnd),
@@ -111,12 +99,12 @@ function makeWeekData(weekStart: Date): WeekData {
 	};
 }
 
-function makeDayData(date: Date): DayData {
-	const day = DAY_ORDER[date.getDay()];
+function makeDayData(date: string): DayData {
+	const next = addDays(date, 1);
 	return {
 		date,
-		plans: getPlansByDate(date),
-		routines: getRoutinesByDay(day, date),
+		plans: getPlansBetween(date, next),
+		routines: getRoutinesBetween(date, next),
 	};
 }
 
@@ -171,23 +159,14 @@ function WeekContent({
 	const plans = use(data.plans);
 	const routines = use(data.routines);
 
-	const weekDates = Array.from({ length: 7 }, (_, i) => {
-		const d = new Date(data.weekStart);
-		d.setDate(data.weekStart.getDate() + i);
-		return d;
-	});
-
+	const dateStrs = Array.from({ length: 7 }, (_, i) => addDays(data.weekStart, i));
 	const events = sortEvents(
 		resolveConflicts([
 			...plans.map(planToEvent),
-			...routines.map((r) => {
-				const idx = DAY_ORDER.indexOf(r.day);
-				return routineToEvent(r, toDateStr(weekDates[idx >= 0 ? idx : 0]));
-			}),
+			...routineEvents(routines, data.weekStart, addDays(data.weekStart, 7)),
 		]),
 	);
 
-	const dateStrs = weekDates.map(toDateStr);
 	return displayMode === 'list' ? (
 		<ListView
 			events={events}
@@ -236,11 +215,11 @@ function DayContent({
 	const plans = use(data.plans);
 	const routines = use(data.routines);
 
-	const dateStr = toDateStr(data.date);
+	const dateStr = data.date;
 	const events = sortEvents(
 		resolveConflicts([
 			...plans.map(planToEvent),
-			...routines.map((r) => routineToEvent(r, dateStr)),
+			...routineEvents(routines, dateStr, addDays(dateStr, 1)),
 		]),
 	);
 
@@ -272,7 +251,7 @@ export default function Calendar() {
 	const [viewScope, setViewScope] = useState<ViewScope>('week');
 	const [displayMode, setDisplayMode] = useState<DisplayMode>('list');
 	const [mobileTab, setMobileTab] = useState<string | null>('calendar');
-	const [selectedDate, setSelectedDate] = useState(() => toDateStr(new Date()));
+	const [selectedDate, setSelectedDate] = useState(today);
 	const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
 	const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 	const [addTaskOpened, setAddTaskOpened] = useState(false);
@@ -285,51 +264,36 @@ export default function Calendar() {
 	const [tasksRefreshKey, setTasksRefreshKey] = useState(0);
 	const [taskPanelOpened, setTaskPanelOpened] = useState(true);
 	const [draggedTask, setDraggedTask] = useState<DraggedTask | null>(null);
-	const [weekData, setWeekData] = useState<WeekData>(() =>
-		makeWeekData(getWeekStart(new Date())),
-	);
-	const [dayData, setDayData] = useState<DayData>(() => makeDayData(new Date()));
+	const [weekData, setWeekData] = useState<WeekData>(() => makeWeekData(weekStart(today())));
+	const [dayData, setDayData] = useState<DayData>(() => makeDayData(today()));
 
 	const navigate = (delta: number) => {
 		if (viewScope === 'week') {
-			const next = new Date(weekData.weekStart);
-			next.setDate(next.getDate() + delta * 7);
-			const nextSelected = parseDateStr(selectedDate) ?? new Date(next);
-			nextSelected.setDate(nextSelected.getDate() + delta * 7);
-			setSelectedDate(toDateStr(nextSelected));
-			setWeekData(makeWeekData(next));
+			const nextSelected = addDays(selectedDate, delta * 7);
+			setSelectedDate(nextSelected);
+			setWeekData(makeWeekData(addDays(weekData.weekStart, delta * 7)));
 			setDayData(makeDayData(nextSelected));
 		} else {
-			const next = new Date(dayData.date);
-			next.setDate(next.getDate() + delta);
-			setSelectedDate(toDateStr(next));
-			setWeekData(makeWeekData(getWeekStart(next)));
+			const next = addDays(dayData.date, delta);
+			setSelectedDate(next);
+			setWeekData(makeWeekData(weekStart(next)));
 			setDayData(makeDayData(next));
 		}
 	};
 
-	const goToday = () => {
-		const today = new Date();
-		setSelectedDate(toDateStr(today));
-		setWeekData(makeWeekData(getWeekStart(today)));
-		setDayData(makeDayData(today));
-	};
-
-	const selectDate = (dateStr: string) => {
-		const date = parseDateStr(dateStr);
-		if (!date) {
-			return;
-		}
-		setSelectedDate(dateStr);
-		setWeekData(makeWeekData(getWeekStart(date)));
+	const selectDate = (date: string) => {
+		setSelectedDate(date);
+		setWeekData(makeWeekData(weekStart(date)));
 		setDayData(makeDayData(date));
 	};
 
+	const goToday = () => selectDate(today());
+
 	const refetch = () => {
 		if (viewScope === 'week') {
-			setWeekData(makeWeekData(new Date(weekData.weekStart)));
+			setWeekData(makeWeekData(weekData.weekStart));
 		} else {
-			setDayData(makeDayData(new Date(dayData.date)));
+			setDayData(makeDayData(dayData.date));
 		}
 	};
 
@@ -413,8 +377,8 @@ export default function Calendar() {
 			<CalendarNav
 				viewScope={viewScope}
 				onViewScopeChange={setViewScope}
-				weekStart={weekData.weekStart}
-				currentDay={dayData.date}
+				weekStart={toCalendarDate(weekData.weekStart)}
+				currentDay={toCalendarDate(dayData.date)}
 				selectedDate={selectedDate}
 				onNavigate={navigate}
 				onToday={goToday}
@@ -542,15 +506,7 @@ export default function Calendar() {
 					onClose={() => setSelectedTask(null)}
 					onPlanClick={(plan) => {
 						setSelectedTask(null);
-						setSelectedEvent({
-							type: 'plan',
-							id: plan.taskid,
-							name: plan.taskname ?? '(이름 없음)',
-							date: plan.startdate.slice(0, 10),
-							startTime: plan.startdate.slice(11, 16),
-							estimated: plan.estimated,
-							done: plan.done,
-						});
+						setSelectedEvent(planToEvent(plan));
 					}}
 					onParentTaskClick={async (taskId) => {
 						setSelectedTask(await getTaskById(taskId));

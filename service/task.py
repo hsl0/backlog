@@ -1,19 +1,37 @@
 from datetime import datetime
 
-from conn import get_cursor
+from sqlalchemy import delete, func, insert, or_, select, update
+from sqlalchemy.orm import aliased
+
+from dto.fields import to_utc_iso
+from dto.task import RawTask, Task
+from model.plan import PlanTable as plan
+from model.task import TaskTable as task
 from service.errors import NotFoundError
-from dto.task import Task, RawTask
+
+# SQL table aliases (FROM task child / task super / task sub).
+child = aliased(task, name="child")
+sub = aliased(task, name="sub")
+super_ = aliased(task, name="super")
+
+# Replaces the Oracle task_plan view.
+task_plan = (
+    select(plan.taskid, func.sum(plan.estimated).label("planned"), func.sum(plan.done).label("done"))
+    .select_from(plan)
+    .group_by(plan.taskid)
+    .subquery("task_plan")
+)
 
 
 def _tuple_to_task(
-    estimated: int,
+    estimated: float,
     taskid: int,
     taskname: str | None,
     supertaskid: int | None,
     supertaskname: str | None,
     deadline: datetime | None,
-    planned: int | None,
-    done: int | None,
+    planned: float | None,
+    done: float | None,
 ) -> Task:
     return Task(
         estimated=estimated,
@@ -21,134 +39,90 @@ def _tuple_to_task(
         name=taskname,
         supertaskid=supertaskid,
         supertaskname=supertaskname,
-        deadline=deadline.isoformat() if deadline else None,
+        deadline=to_utc_iso(deadline) if deadline else None,
         planned=planned or 0,
         done=done or 0,
     )
 
 
 def get_all_tasks(connection) -> list[dict]:
-    sql = """
-        SELECT child.estimated, child.taskid, child.taskname, child.supertask, super.taskname, child.deadline, p.planned, p.done
-        FROM task child
-        LEFT OUTER JOIN task super ON child.supertask = super.taskid
-        LEFT OUTER JOIN task_plan p ON child.taskid = p.taskid
-        ORDER BY child.supertask DESC
-    """
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql)
-
-        return [_tuple_to_task(*row).model_dump() for row in cur.fetchall()]
+    stmt = (
+        select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
+        .select_from(child)
+        .outerjoin(super_, child.supertask == super_.taskid)
+        .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
+        .order_by(child.supertask.desc())
+    )
+    return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
 def get_task_by_id(connection, id: int) -> dict:
-    sql = """
-        SELECT child.estimated, child.taskid, child.taskname, child.supertask, super.taskname, child.deadline, p.planned, p.done
-        FROM task child
-        LEFT OUTER JOIN task super ON child.supertask = super.taskid
-        LEFT OUTER JOIN task_plan p ON child.taskid = p.taskid
-        WHERE child.taskid=:1
-    """
-    vals = (id,)
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-
-        row = cur.fetchone()
-        if row is None:
-            raise NotFoundError(f"Task {id} not found")
-        return _tuple_to_task(*row).model_dump()
+    stmt = (
+        select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
+        .select_from(child)
+        .outerjoin(super_, child.supertask == super_.taskid)
+        .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
+        .where(child.taskid == id)
+    )
+    row = connection.execute(stmt).first()
+    if row is None:
+        raise NotFoundError(f"Task {id} not found")
+    return _tuple_to_task(*row).model_dump()
 
 
 def get_subtasks_by_id(connection, id: int) -> list[dict]:
-    sql = """
-        SELECT sub.estimated, sub.taskid, sub.taskname, sub.supertask, super.taskname, sub.deadline, planned, done
-        FROM task sub
-        JOIN task super ON sub.supertask = super.taskid
-        LEFT OUTER JOIN task_plan ON sub.taskid = task_plan.taskid
-        WHERE sub.supertask=:1
-    """
-    vals = (id,)
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-
-        return [_tuple_to_task(*row).model_dump() for row in cur.fetchall()]
+    stmt = (
+        select(sub.estimated, sub.taskid, sub.taskname, sub.supertask, super_.taskname, sub.deadline, task_plan.c.planned, task_plan.c.done)
+        .select_from(sub)
+        .join(super_, sub.supertask == super_.taskid)
+        .outerjoin(task_plan, sub.taskid == task_plan.c.taskid)
+        .where(sub.supertask == id)
+    )
+    return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
 def get_undone_tasks(connection) -> list[dict]:
-    sql = """
-        SELECT child.estimated, child.taskid, child.taskname, child.supertask, super.taskname, child.deadline, planned, done
-        FROM task child
-        LEFT OUTER JOIN task super ON child.supertask = super.taskid
-        LEFT OUTER JOIN task_plan p ON child.taskid = p.taskid
-        WHERE (child.estimated > done) OR (done IS NULL)
-    """
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql)
-
-        return [_tuple_to_task(*row).model_dump() for row in cur.fetchall()]
+    stmt = (
+        select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
+        .select_from(child)
+        .outerjoin(super_, child.supertask == super_.taskid)
+        .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
+        .where(or_(child.estimated > task_plan.c.done, task_plan.c.done.is_(None)))
+    )
+    return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
 def insert_task(connection, data: dict) -> dict:
-    task = RawTask.model_validate(data)
-
-    sql = """
-        INSERT INTO task (taskid, taskname, supertask, deadline, estimated)
-        VALUES (:1, :2, :3, :4, :5)
-        RETURNING taskid INTO :6
-    """
-    with get_cursor(connection) as cur:
-        newid = cur.var(int)
-        vals = (
-            task.id,
-            task.name,
-            task.supertaskid,
-            task.deadline,
-            task.estimated,
-            newid,
-        )
-
-        cur.execute(sql, vals)
-
-        (task.id,) = newid.getvalue()
-
-        return task.model_dump()
+    new = RawTask.model_validate(data)
+    new.id = connection.execute(
+        insert(task)
+        .values(taskname=new.name, supertask=new.supertaskid, deadline=_deadline(new), estimated=new.estimated)
+        .returning(task.taskid)
+    ).scalar_one()
+    return new.model_dump()
 
 
 def update_task(connection, data: dict) -> dict:
-    task = RawTask.model_validate(data)
-
-    sql = """
-        UPDATE task
-        SET taskname = :2,
-            supertask = :3,
-            deadline = :4,
-            estimated = :5
-        WHERE taskid = :1
-    """
-    vals = (task.id, task.name, task.supertaskid, task.deadline, task.estimated)
-
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        if cur.rowcount == 0:
-            raise NotFoundError("Task not found")
-
-        return task.model_dump()
+    new = RawTask.model_validate(data)
+    result = connection.execute(
+        update(task)
+        .values(taskname=new.name, supertask=new.supertaskid, deadline=_deadline(new), estimated=new.estimated)
+        .where(task.taskid == new.id)
+    )
+    if result.rowcount == 0:
+        raise NotFoundError("Task not found")
+    return new.model_dump()
 
 
 def delete_task(connection, id: int) -> bool:
-    sql = """
-        DELETE FROM task
-        WHERE taskid = :1
-    """
-    vals = (id,)
+    result = connection.execute(
+        delete(task)
+        .where(task.taskid == id)
+    )
+    if result.rowcount == 0:
+        raise NotFoundError("Task not found")
+    return True
 
-    with get_cursor(connection) as cur:
-        cur.execute(sql, vals)
-        if cur.rowcount == 0:
-            raise NotFoundError("Task not found")
 
-        return True
+def _deadline(new: RawTask) -> datetime | None:
+    return datetime.fromisoformat(new.deadline) if new.deadline else None

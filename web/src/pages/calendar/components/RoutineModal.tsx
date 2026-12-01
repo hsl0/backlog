@@ -17,6 +17,7 @@ import type { CalendarEvent } from '../../../dto/CalendarEvent';
 import type { RoutineOutput } from '../../../dto/Routine';
 import { deleteRoutine, getRoutineById, updateRoutine } from '../../../services/routine';
 import { errorMessage } from '../../../utils/error';
+import { routineLocal, routineOffset } from '../../../utils/time.ts';
 import RoutineForm, { type RoutineFormValues } from '../../../components/forms/RoutineForm';
 
 const DAY_LABEL: Record<string, string> = {
@@ -28,15 +29,6 @@ const DAY_LABEL: Record<string, string> = {
 	SAT: '토',
 	SUN: '일',
 };
-
-function toIsoDate(val: string | null | undefined): string {
-	if (!val) return '';
-	const m = String(val).match(/^(\d{4}-\d{2}-\d{2})/);
-	if (m) return m[1];
-	const d = new Date(String(val));
-	if (!isNaN(d.getTime())) return d.toLocaleDateString('sv');
-	return '';
-}
 
 function formatDate(iso: string): string {
 	const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
@@ -59,6 +51,8 @@ function RoutineModalContent({
 	onUpdate?: () => void;
 }) {
 	const routine = use(routinePromise);
+	// Shown and edited in the user's time zone; day and dates may shift by a day from the stored values.
+	const local = routineLocal(routine);
 
 	const [editing, setEditing] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -97,7 +91,7 @@ function RoutineModalContent({
 				id: routine.id!,
 				name: values.name || null,
 				day: values.day,
-				starttime: values.starttime + ':00',
+				starttime: routineOffset(values.starttime),
 				estimated: Math.max(estimated, 0),
 				startdate: values.startdate || null,
 				enddate: values.enddate || null,
@@ -112,16 +106,15 @@ function RoutineModalContent({
 	};
 
 	if (editing) {
-		const st = routine.starttime.slice(0, 5);
 		return (
 			<RoutineForm
 				initialValues={{
 					name: routine.name ?? '',
-					day: routine.day,
-					starttime: st,
-					endtime: addHours(st, routine.estimated),
-					startdate: toIsoDate(routine.startdate),
-					enddate: toIsoDate(routine.enddate),
+					day: local.day,
+					starttime: local.time,
+					endtime: addHours(local.time, routine.estimated),
+					startdate: local.startdate ?? '',
+					enddate: local.enddate ?? '',
 				}}
 				onSubmit={handleSave}
 				onCancel={handleCancel}
@@ -157,28 +150,28 @@ function RoutineModalContent({
 						요일
 					</Text>
 					<Badge color="teal" variant="light" size="sm">
-						{DAY_LABEL[routine.day] ?? routine.day}
+						{DAY_LABEL[local.day] ?? local.day}
 					</Badge>
 				</Group>
 				<Group gap="xs">
 					<Text size="sm" c="dimmed" w={60}>
 						시작 시간
 					</Text>
-					<Text size="sm">{routine.starttime.slice(0, 5)}</Text>
+					<Text size="sm">{local.time}</Text>
 				</Group>
 				<Group gap="xs">
 					<Text size="sm" c="dimmed" w={60}>
 						종료 시간
 					</Text>
-					<Text size="sm">{addHours(routine.starttime, routine.estimated)}</Text>
+					<Text size="sm">{addHours(local.time, routine.estimated)}</Text>
 				</Group>
 				<Group gap="xs">
 					<Text size="sm" c="dimmed" w={60}>
 						기간
 					</Text>
 					<Text size="sm">
-						{routine.startdate ? formatDate(routine.startdate) : '?'} ~{' '}
-						{routine.enddate ? formatDate(routine.enddate) : '종료 없음'}
+						{local.startdate ? formatDate(local.startdate) : '?'} ~{' '}
+						{local.enddate ? formatDate(local.enddate) : '종료 없음'}
 					</Text>
 				</Group>
 			</Stack>

@@ -4,6 +4,7 @@ import type { DragEvent } from 'react';
 import { useState } from 'react';
 import type { CalendarEvent } from '../../../dto/CalendarEvent';
 import EventBlock from './EventBlock';
+import { today } from '../../../utils/time.ts';
 import styles from '../Calendar.module.css';
 
 const HOUR_HEIGHT = 60;
@@ -78,11 +79,6 @@ function normalizeSelection(selection: TimeRangeSelection): {
 	};
 }
 
-function getTodayStr(): string {
-	const d = new Date();
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
 function getGapToNextEvent(startHour: number, dayEvents: CalendarEvent[]): number | null {
 	let minNext: number | null = null;
 	for (const e of dayEvents) {
@@ -110,7 +106,7 @@ export default function TimetableView({
 	onTaskDrop,
 	draggedTask,
 }: Props) {
-	const todayStr = getTodayStr();
+	const todayStr = today();
 	const [dragSelection, setDragSelection] =
 		useState<TimeRangeSelection | null>(null);
 	const [openSelection, setOpenSelection] =

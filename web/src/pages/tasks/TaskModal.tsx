@@ -31,6 +31,7 @@ import { getPlansByTaskId } from '../../services/plan';
 import { deleteTask, getAllTasks, getSubtasksById, updateTask } from '../../services/task';
 import { errorMessage } from '../../utils/error';
 import { deadlineBarProps } from '../../utils/deadline';
+import { fromUtc, toUtc } from '../../utils/time.ts';
 import AddPlanModal from '../calendar/components/AddPlanModal';
 import AddTaskModal from './AddTaskModal';
 import TaskForm, { type TaskFormValues } from '../../components/forms/TaskForm';
@@ -39,8 +40,7 @@ const DAY_NAMES_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
 function formatPlanRow(plan: Plan): string {
 	if (!plan.startdate) return '(날짜 없음)';
-	const date = plan.startdate.slice(0, 10);
-	const startTime = plan.startdate.slice(11, 16);
+	const { date, time: startTime } = fromUtc(plan.startdate);
 	const [y, m, d] = date.split('-').map(Number);
 	const dow = new Date(y, m - 1, d).getDay();
 	const timeInfo = plan.done != null ? `${plan.done}h 완료` : `${plan.estimated}h`;
@@ -48,7 +48,7 @@ function formatPlanRow(plan: Plan): string {
 }
 
 function formatDeadline(iso: string): string {
-	const [, m, d] = iso.slice(0, 10).split('-').map(Number);
+	const [, m, d] = fromUtc(iso).date.split('-').map(Number);
 	return `${m}월 ${d}일`;
 }
 
@@ -245,7 +245,7 @@ export default function TaskModal({
 				id: task.id!,
 				name: values.name || null,
 				estimated: Number(values.estimated) || 0,
-				deadline: values.deadline || null,
+				deadline: values.deadline ? toUtc(values.deadline) : null,
 				supertaskid: values.supertaskid !== undefined ? values.supertaskid : task.supertaskid,
 				done: task.done,
 			});
@@ -272,7 +272,7 @@ export default function TaskModal({
 							initialValues={{
 								name: task.name ?? '',
 								estimated: task.estimated,
-								deadline: task.deadline?.slice(0, 10) ?? '',
+								deadline: task.deadline ? fromUtc(task.deadline).date : '',
 								supertaskid: task.supertaskid,
 							}}
 							onSubmit={handleSave}

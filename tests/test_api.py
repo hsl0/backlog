@@ -1,19 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import oracledb
 import pytest
+from sqlalchemy.exc import DatabaseError, DBAPIError, IntegrityError, InterfaceError, OperationalError, TimeoutError
 
 from service import plan, routine, task
 from service.errors import NotFoundError
 
-START = "2026-11-21T09:00:00"
-END = "2026-11-28T09:00:00"
+START = "2026-11-21T09:00:00Z"
+END = "2026-11-28T09:00:00Z"
 TASK = {"estimated": 0.5, "id": None, "name": None, "supertaskid": None, "deadline": None, "done": 0}
 PLAN = {"taskid": 7, "startdate": START, "estimated": 0.5, "done": None}
-ROUTINE = {"day": "MON", "starttime": "09:00:00", "estimated": 0.5, "id": None, "name": None, "startdate": None, "enddate": None}
+ROUTINE = {"day": "MON", "starttime": 32400, "estimated": 0.5, "id": None, "name": None, "startdate": None, "enddate": None}
 FULL_TASK = {**TASK, "id": 7, "supertaskname": None, "planned": 0}
 FULL_PLAN = {**PLAN, "taskname": None}
 # Valid service results per function; responses are now validated against the declared DTOs.
@@ -21,8 +20,7 @@ RESULTS = {
     "get_all_tasks": [FULL_TASK], "get_undone_tasks": [FULL_TASK], "get_task_by_id": FULL_TASK,
     "get_subtasks_by_id": [FULL_TASK], "insert_task": {**TASK, "id": 7}, "update_task": {**TASK, "id": 7},
     "get_plans_by_task_id": [FULL_PLAN], "get_all_plans": [FULL_PLAN], "get_plans_between": [FULL_PLAN],
-    "get_plans_by_date": [FULL_PLAN], "insert_plan": PLAN, "update_plan": PLAN,
-    "get_routines_between": [{**ROUTINE, "id": 7}], "get_routines_by_day": [{**ROUTINE, "id": 7}],
+    "insert_plan": PLAN, "update_plan": PLAN, "get_routines_between": [{**ROUTINE, "id": 7}],
     "get_routine_by_id": {**ROUTINE, "id": 7}, "insert_routine": {**ROUTINE, "id": 7}, "update_routine": True,
 }
 
@@ -38,12 +36,10 @@ RESULTS = {
     ("DELETE", "/tasks/7", task, "delete_task", None, (7,), 204),
     ("GET", "/plans", plan, "get_all_plans", None, (), 200),
     ("GET", f"/plans?start={START}&end={END}", plan, "get_plans_between", None, (START, END), 200),
-    ("GET", f"/plans?date={START}", plan, "get_plans_by_date", None, (START,), 200),
     ("POST", "/plans", plan, "insert_plan", PLAN, (PLAN,), 201),
     ("PUT", f"/plans/7/{START}", plan, "update_plan", {**PLAN, "startdate": END}, (7, START, {**PLAN, "startdate": END}), 200),
     ("DELETE", f"/plans/7/{START}", plan, "delete_plan", None, (7, START), 204),
     ("GET", f"/routines?start={START}&end={END}", routine, "get_routines_between", None, (START, END), 200),
-    ("GET", f"/routines?day=MON&date={START}", routine, "get_routines_by_day", None, ("MON", START), 200),
     ("GET", "/routines/7", routine, "get_routine_by_id", None, (7,), 200),
     ("POST", "/routines", routine, "insert_routine", ROUTINE, (ROUTINE,), 201),
     ("PUT", "/routines/7", routine, "update_routine", ROUTINE, ({**ROUTINE, "id": 7},), 200),
@@ -68,7 +64,7 @@ def test_rpc_routes(client, monkeypatch, method, url, module, function, body, ar
 def test_health_executes_probe(client):
     http, pool = client
     assert http.get("/health").json() == {"status": "ok"}
-    pool.connections[-1].cur.execute.assert_called_once_with("SELECT 1 FROM dual")
+    assert str(pool.connections[-1].execute.call_args.args[0]) == "SELECT 1"
 
 
 @pytest.mark.parametrize("method,url,body", [
@@ -78,15 +74,20 @@ def test_health_executes_probe(client):
     ("POST", "/tasks", {**TASK, "deadline": "not-a-date"}),
     ("POST", "/plans", {**PLAN, "startdate": "invalid"}),
     ("POST", "/routines", {**ROUTINE, "day": "XXX"}),
-    ("POST", "/routines", {**ROUTINE, "starttime": "25:00:00"}),
+    ("POST", "/routines", {**ROUTINE, "starttime": "09:00:00"}),
+    ("POST", "/routines", {**ROUTINE, "starttime": 36 * 3600}),
+    ("POST", "/routines", {**ROUTINE, "starttime": -14 * 3600 - 1}),
+    ("POST", "/plans", {**PLAN, "startdate": "2026-11-21T09:00:00"}),
+    ("POST", "/plans", {**PLAN, "startdate": "2026-11-21T09:00:00+09:00"}),
+    ("POST", "/tasks", {**TASK, "deadline": "2026-11-21"}),
     ("POST", "/routines", {**ROUTINE, "enddate": "2026-02-30"}),
     ("GET", f"/plans?start={START}", None),
     ("GET", f"/plans?end={END}", None),
-    ("GET", f"/plans?start={START}&end={END}&date={START}", None),
-    ("GET", "/plans?date=invalid", None),
+    ("GET", f"/plans?start=invalid&end={END}", None),
+    ("GET", f"/plans?start=2026-11-21T09:00:00&end={END}", None),
     ("GET", "/routines", None),
-    ("GET", "/routines?day=MON", None),
-    ("GET", f"/routines?start={START}&end={END}&day=MON&date={START}", None),
+    ("GET", f"/routines?start={START}", None),
+    ("GET", f"/routines?start={START}&end=2026-11-28T18:00:00+09:00", None),
     ("GET", "/tasks/not-an-id", None),
     ("DELETE", "/plans/7/not-a-date", None),
 ])
@@ -113,11 +114,12 @@ def test_missing_resource(client, monkeypatch):
 
 
 @pytest.mark.parametrize("error,status", [
-    (oracledb.IntegrityError("private constraint"), 409),
-    (oracledb.OperationalError("private DSN"), 503),
-    (oracledb.InterfaceError("private DSN"), 503),
-    (oracledb.DatabaseError(SimpleNamespace(full_code="DPY-4011", message="private DSN")), 503),
-    (oracledb.DatabaseError("private SQL"), 500),
+    (IntegrityError("private SQL", {}, Exception("private constraint")), 409),
+    (OperationalError("private SQL", {}, Exception("private DSN")), 503),
+    (InterfaceError("private SQL", {}, Exception("private DSN")), 503),
+    (DBAPIError("private SQL", {}, Exception("private DSN"), connection_invalidated=True), 503),
+    (TimeoutError("private pool"), 503),
+    (DatabaseError("private SQL", {}, Exception("private error")), 500),
     (RuntimeError("private traceback"), 500),
 ])
 def test_safe_error_responses(client, monkeypatch, error, status):
@@ -134,7 +136,7 @@ def test_safe_error_responses(client, monkeypatch, error, status):
 
 def test_acquire_failure(client):
     http, pool = client
-    pool.error = oracledb.DatabaseError("private DSN")
+    pool.error = DatabaseError("private SQL", {}, Exception("private DSN"))
     response = http.get("/health")
     assert response.status_code == 503
     assert "private" not in response.text
@@ -142,7 +144,7 @@ def test_acquire_failure(client):
 
 def test_commit_failure_is_not_success(client):
     http, pool = client
-    pool.commit_error = oracledb.OperationalError("connection lost")
+    pool.commit_error = OperationalError("COMMIT", {}, Exception("connection lost"))
     response = http.get("/tasks")
     assert response.status_code == 503
     pool.connections[-1].rollback.assert_called_once()
