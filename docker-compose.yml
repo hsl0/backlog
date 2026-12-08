@@ -16,7 +16,7 @@ services:
 
   # Applies pending migrations on every `up`, then exits; already-applied ones are skipped.
   migrate:
-    image: backlog-api
+    image: ghcr.io/hsl0/backlog/api
     build: .
     command: ["alembic", "upgrade", "head"]
     networks: [backend]
@@ -30,7 +30,7 @@ services:
         condition: service_healthy
 
   api:
-    image: backlog-api
+    image: ghcr.io/hsl0/backlog/api
     build: .
     environment:
       DB_HOST: db
@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: backlog-web
+    image: ghcr.io/hsl0/backlog/web
     build:
       context: web
       args:
