@@ -29,6 +29,7 @@ on:
       - .dockerignore
       - web/**
       - .github/workflows/docker-publish.yml
+      - .github/workflows/docker-image.yml
       - .github/workflows/backend-test.yml
       - .github/workflows/frontend-test.yml
       - .github/workflows/docker-compose.yml
@@ -57,61 +58,11 @@ jobs:
   frontend-test:
     uses: ./.github/workflows/frontend-test.yml
 
-  lint:
-    uses: ./.github/workflows/docker-compose.yml
-
-  # Builds both images natively per platform, smoke-tests them, and fills the build cache.
   build:
     needs:
       - backend-test
       - frontend-test
-      - lint
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux/amd64
-            pair: linux-amd64
-            runner: ubuntu-26.04
-          - platform: linux/arm64
-            pair: linux-arm64
-            runner: ubuntu-26.04-arm
-
-    runs-on: ${{ matrix.runner }}
-    env:
-      DB_PASSWORD: ci # docker-compose.yml requires it
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      # https://github.com/docker/setup-buildx-action
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # Build both Compose targets in parallel; load locally and cache for the publish job.
-      # https://github.com/docker/bake-action
-      - name: Build the api and web images
-        uses: docker/bake-action@018cb6412ab401ebaa809aa5f85966b74628600f # v7.4.0
-        with:
-          source: .
-          files: docker-compose.yml
-          targets: api,web
-          load: true
-          set: |
-            *.platform=${{ matrix.platform }}
-            api.cache-from=type=gha,scope=publish-api-${{ matrix.pair }}
-            api.cache-to=type=gha,mode=max,scope=publish-api-${{ matrix.pair }}
-            web.cache-from=type=gha,scope=publish-web-${{ matrix.pair }}
-            web.cache-to=type=gha,mode=max,scope=publish-web-${{ matrix.pair }}
-
-      # Smoke test: migrate runs first as a dependency; --wait fails unless the api healthcheck
-      # (/health, which queries the DB) passes.
-      - name: Smoke test
-        run: docker compose up -d --no-build --wait api web
+    uses: ./.github/workflows/docker-image.yml
 
   # Assembles the multi-platform images from the native builds' cache, then pushes and signs them.
   publish:
@@ -184,8 +135,8 @@ jobs:
           tags: ${{ steps.meta-api.outputs.tags }}
           labels: ${{ steps.meta-api.outputs.labels }}
           cache-from: |
-            type=gha,scope=publish-api-linux-amd64
-            type=gha,scope=publish-api-linux-arm64
+            type=gha,scope=publish-api-linux/amd64
+            type=gha,scope=publish-api-linux/arm64
 
       - name: Push the web image
         id: push-web
@@ -197,8 +148,8 @@ jobs:
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
           cache-from: |
-            type=gha,scope=publish-web-linux-amd64
-            type=gha,scope=publish-web-linux-arm64
+            type=gha,scope=publish-web-linux/amd64
+            type=gha,scope=publish-web-linux/arm64
 
       # Sign the resulting Docker image digests.
       # This will only write to the public Rekor transparency log when the Docker
