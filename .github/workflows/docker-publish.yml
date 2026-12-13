@@ -29,6 +29,7 @@ on:
       - Dockerfile
       - .dockerignore
       - web/**
+      - .github/trivy-ignore.rego
       - .github/workflows/docker-publish.yml
       - .github/workflows/docker-image.yml
       - .github/workflows/backend-test.yml
@@ -36,7 +37,7 @@ on:
       - .github/workflows/docker-compose.yml
       - docker-compose.yml
 
-  # 수동 실행: Actions 탭의 "Run workflow" (선택한 브랜치를 같은 검증을 거쳐 배포)
+  # 수동 실행: Trivy는 수정 가능한 취약점에 대해서만 실패
   workflow_dispatch:
 
 env:

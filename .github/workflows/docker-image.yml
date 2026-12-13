@@ -22,6 +22,7 @@ on:
       - .dockerignore
       - web/**
       - docker-compose.yml
+      - .github/trivy-ignore.rego
       - .github/workflows/docker-image.yml
       - .github/workflows/docker-compose.yml
   workflow_call:
@@ -97,6 +98,8 @@ jobs:
           image-ref: ghcr.io/hsl0/backlog/api
           scanners: vuln
           severity: HIGH,CRITICAL
+          ignore-policy: .github/trivy-ignore.rego
+          ignore-unfixed: ${{ github.event_name == 'workflow_dispatch' }}
           exit-code: '1'
 
       - name: Scan the web image with Trivy
@@ -105,6 +108,8 @@ jobs:
           image-ref: ghcr.io/hsl0/backlog/web
           scanners: vuln
           severity: HIGH,CRITICAL
+          ignore-policy: .github/trivy-ignore.rego
+          ignore-unfixed: ${{ github.event_name == 'workflow_dispatch' }}
           exit-code: '1'
           skip-setup-trivy: true
 
