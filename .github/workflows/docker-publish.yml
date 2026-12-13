@@ -12,6 +12,7 @@ on:
   push:
     branches:
       - master
+      - server
 
     paths: # 이미지에 포함된 파일과 배포를 검증하는 워크플로
       - "*.py"

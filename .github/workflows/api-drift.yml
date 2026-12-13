@@ -1,11 +1,12 @@
 name: API type drift
 
 # Regenerates web/src/dto/schema.ts from the backend's OpenAPI schema (no server needed).
-# Pull request: fails if the committed types are stale. Push to master: opens a PR with the regenerated types.
+# Pull request: fails if the committed types are stale. Push to master or server: opens a PR with the regenerated types.
 on:
   push:
     branches:
       - master
+      - server
     paths:
       - '*.py'
       - controller/**
@@ -21,6 +22,7 @@ on:
   pull_request:
     branches:
       - master
+      - server
     paths:
       - '*.py'
       - controller/**
@@ -84,7 +86,7 @@ jobs:
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           add-paths: web/src/dto/schema.ts
-          branch: auto/api-types
+          branch: ${{ github.ref_name == 'server' && 'auto/api-types-server' || 'auto/api-types' }}
           delete-branch: true
           commit-message: 웹 API 타입 재생성
           title: 웹 API 타입 재생성
