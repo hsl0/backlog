@@ -7,12 +7,20 @@ updates:
       interval: weekly
     allow:
       - dependency-type: all
+    groups:
+      python-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /web
     target-branch: server
     schedule:
       interval: weekly
+    groups:
+      npm-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: docker
     directories:
@@ -27,9 +35,17 @@ updates:
     target-branch: server
     schedule:
       interval: weekly
+    groups:
+      docker-compose-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
 
   - package-ecosystem: github-actions
     directory: /
     target-branch: server
     schedule:
       interval: weekly
+    groups:
+      github-actions-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
