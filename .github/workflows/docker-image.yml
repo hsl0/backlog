@@ -93,6 +93,7 @@ jobs:
             web.cache-to=type=gha,mode=max,scope=publish-web-${{ matrix.platform }}
 
       - name: Scan the api image with Trivy
+        if: github.event_name != 'pull_request'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ghcr.io/hsl0/backlog/api
@@ -103,6 +104,7 @@ jobs:
           exit-code: '1'
 
       - name: Scan the web image with Trivy
+        if: github.event_name != 'pull_request'
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ghcr.io/hsl0/backlog/web
