@@ -4,8 +4,9 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, pool
 
 from alembic import context
-from conn import database_url
+from util.conn import database_url
 from model.base import Base
+import model.account  # noqa: F401
 import model.plan  # noqa: F401 -- registers tables on Base.metadata
 import model.routine  # noqa: F401
 import model.task  # noqa: F401
@@ -59,7 +60,7 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    # Same DB_* settings as the API server (conn.py), so migrations and the app never diverge.
+    # Same DB_* settings as the API server (util/conn.py), so migrations and the app never diverge.
     connectable = create_engine(database_url(), poolclass=pool.NullPool)
 
     with connectable.connect() as connection:

@@ -45,8 +45,8 @@ RESULTS = {
     ("PUT", "/routines/7", routine, "update_routine", ROUTINE, ({**ROUTINE, "id": 7},), 200),
     ("DELETE", "/routines/7", routine, "delete_routine", None, (7,), 204),
 ])
-def test_rpc_routes(client, monkeypatch, method, url, module, function, body, args, status):
-    http, pool = client
+def test_rpc_routes(authenticated_client, monkeypatch, method, url, module, function, body, args, status):
+    http, pool = authenticated_client
     monkeypatch.setattr(task, "get_task_by_id", lambda *_: {"id": 7})
     result = RESULTS.get(function, True)
     handler = MagicMock(return_value=result)
@@ -55,14 +55,14 @@ def test_rpc_routes(client, monkeypatch, method, url, module, function, body, ar
     assert response.status_code == status, response.text
     assert response.content == b"" if status == 204 else response.json() == result
     connection = pool.connections[-1]
-    handler.assert_called_once_with(connection, *args)
+    handler.assert_called_once_with(connection, 1, *args)
     connection.commit.assert_called_once()
     connection.rollback.assert_not_called()
     connection.close.assert_called_once()
 
 
-def test_health_executes_probe(client):
-    http, pool = client
+def test_health_executes_probe(authenticated_client):
+    http, pool = authenticated_client
     assert http.get("/health").json() == {"status": "ok"}
     assert str(pool.connections[-1].execute.call_args.args[0]) == "SELECT 1"
 
@@ -91,22 +91,22 @@ def test_health_executes_probe(client):
     ("GET", "/tasks/not-an-id", None),
     ("DELETE", "/plans/7/not-a-date", None),
 ])
-def test_invalid_requests(client, method, url, body):
-    http, pool = client
+def test_invalid_requests(authenticated_client, method, url, body):
+    http, pool = authenticated_client
     response = http.request(method, url, json=body) if body is not None else http.request(method, url)
     assert response.status_code == 422, response.text
     assert isinstance(response.json()["errorText"], str)
     assert all(not connection.commit.called for connection in pool.connections)
 
 
-def test_plan_task_cannot_change(client):
-    http, _ = client
+def test_plan_task_cannot_change(authenticated_client):
+    http, _ = authenticated_client
     response = http.put(f"/plans/8/{START}", json=PLAN)
     assert response.status_code == 400
 
 
-def test_missing_resource(client, monkeypatch):
-    http, pool = client
+def test_missing_resource(authenticated_client, monkeypatch):
+    http, pool = authenticated_client
     monkeypatch.setattr(task, "get_task_by_id", MagicMock(side_effect=NotFoundError("Task not found")))
     for url in ("/tasks/7", "/tasks/7/subtasks", "/tasks/7/plans"):
         assert http.get(url).status_code == 404
@@ -122,8 +122,8 @@ def test_missing_resource(client, monkeypatch):
     (DatabaseError("private SQL", {}, Exception("private error")), 500),
     (RuntimeError("private traceback"), 500),
 ])
-def test_safe_error_responses(client, monkeypatch, error, status):
-    http, pool = client
+def test_safe_error_responses(authenticated_client, monkeypatch, error, status):
+    http, pool = authenticated_client
     monkeypatch.setattr(task, "get_all_tasks", MagicMock(side_effect=error))
     response = http.get("/tasks", headers={"Origin": "http://localhost:5173"})
     assert response.status_code == status
@@ -134,16 +134,16 @@ def test_safe_error_responses(client, monkeypatch, error, status):
     pool.connections[-1].commit.assert_not_called()
 
 
-def test_acquire_failure(client):
-    http, pool = client
+def test_acquire_failure(authenticated_client):
+    http, pool = authenticated_client
     pool.error = DatabaseError("private SQL", {}, Exception("private DSN"))
     response = http.get("/health")
     assert response.status_code == 503
     assert "private" not in response.text
 
 
-def test_commit_failure_is_not_success(client):
-    http, pool = client
+def test_commit_failure_is_not_success(authenticated_client):
+    http, pool = authenticated_client
     pool.commit_error = OperationalError("COMMIT", {}, Exception("connection lost"))
     response = http.get("/tasks")
     assert response.status_code == 503
@@ -151,15 +151,15 @@ def test_commit_failure_is_not_success(client):
     pool.connections[-1].close.assert_called_once()
 
 
-def test_concurrent_requests_have_independent_transactions(client, monkeypatch):
-    http, pool = client
+def test_concurrent_requests_have_independent_transactions(authenticated_client, monkeypatch):
+    http, pool = authenticated_client
     barrier = Barrier(2)
 
-    def success(connection):
+    def success(connection, user_id):
         barrier.wait(timeout=5)
         return []
 
-    def failure(connection):
+    def failure(connection, user_id):
         barrier.wait(timeout=5)
         raise NotFoundError("missing")
 
@@ -175,8 +175,8 @@ def test_concurrent_requests_have_independent_transactions(client, monkeypatch):
     assert all(connection.close.call_count == 1 for connection in pool.connections)
 
 
-def test_cors(client):
-    http, _ = client
+def test_cors(authenticated_client):
+    http, _ = authenticated_client
     headers = {"Origin": "http://localhost:5173", "Access-Control-Request-Method": "PUT", "Access-Control-Request-Headers": "content-type"}
     allowed = http.options("/tasks/7", headers=headers)
     assert allowed.status_code == 200
@@ -186,7 +186,7 @@ def test_cors(client):
     assert "access-control-allow-origin" not in rejected.headers
 
 
-def test_openapi_and_unknown_route(client):
-    http, _ = client
+def test_openapi_and_unknown_route(authenticated_client):
+    http, _ = authenticated_client
     assert http.get("/openapi.json").status_code == 200
     assert http.get("/missing").json() == {"errorText": "Not Found"}

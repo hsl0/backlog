@@ -45,10 +45,11 @@ def _tuple_to_task(
     )
 
 
-def get_all_tasks(connection) -> list[dict]:
+def get_all_tasks(connection, user_id: int) -> list[dict]:
     stmt = (
         select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
         .select_from(child)
+        .where(child.user_id == user_id)
         .outerjoin(super_, child.supertask == super_.taskid)
         .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
         .order_by(child.supertask.desc())
@@ -56,10 +57,11 @@ def get_all_tasks(connection) -> list[dict]:
     return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
-def get_task_by_id(connection, id: int) -> dict:
+def get_task_by_id(connection, user_id: int, id: int) -> dict:
     stmt = (
         select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
         .select_from(child)
+        .where(child.user_id == user_id)
         .outerjoin(super_, child.supertask == super_.taskid)
         .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
         .where(child.taskid == id)
@@ -70,10 +72,11 @@ def get_task_by_id(connection, id: int) -> dict:
     return _tuple_to_task(*row).model_dump()
 
 
-def get_subtasks_by_id(connection, id: int) -> list[dict]:
+def get_subtasks_by_id(connection, user_id: int, id: int) -> list[dict]:
     stmt = (
         select(sub.estimated, sub.taskid, sub.taskname, sub.supertask, super_.taskname, sub.deadline, task_plan.c.planned, task_plan.c.done)
         .select_from(sub)
+        .where(sub.user_id == user_id)
         .join(super_, sub.supertask == super_.taskid)
         .outerjoin(task_plan, sub.taskid == task_plan.c.taskid)
         .where(sub.supertask == id)
@@ -81,10 +84,11 @@ def get_subtasks_by_id(connection, id: int) -> list[dict]:
     return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
-def get_undone_tasks(connection) -> list[dict]:
+def get_undone_tasks(connection, user_id: int) -> list[dict]:
     stmt = (
         select(child.estimated, child.taskid, child.taskname, child.supertask, super_.taskname, child.deadline, task_plan.c.planned, task_plan.c.done)
         .select_from(child)
+        .where(child.user_id == user_id)
         .outerjoin(super_, child.supertask == super_.taskid)
         .outerjoin(task_plan, child.taskid == task_plan.c.taskid)
         .where(or_(child.estimated > task_plan.c.done, task_plan.c.done.is_(None)))
@@ -92,32 +96,36 @@ def get_undone_tasks(connection) -> list[dict]:
     return [_tuple_to_task(*row).model_dump() for row in connection.execute(stmt)]
 
 
-def insert_task(connection, data: dict) -> dict:
+def insert_task(connection, user_id: int, data: dict) -> dict:
     new = RawTask.model_validate(data)
+    if new.supertaskid is not None:
+        get_task_by_id(connection, user_id, new.supertaskid)
     new.id = connection.execute(
         insert(task)
-        .values(taskname=new.name, supertask=new.supertaskid, deadline=_deadline(new), estimated=new.estimated)
+        .values(user_id=user_id, taskname=new.name, supertask=new.supertaskid, deadline=_deadline(new), estimated=new.estimated)
         .returning(task.taskid)
     ).scalar_one()
     return new.model_dump()
 
 
-def update_task(connection, data: dict) -> dict:
+def update_task(connection, user_id: int, data: dict) -> dict:
     new = RawTask.model_validate(data)
+    if new.supertaskid is not None:
+        get_task_by_id(connection, user_id, new.supertaskid)
     result = connection.execute(
         update(task)
         .values(taskname=new.name, supertask=new.supertaskid, deadline=_deadline(new), estimated=new.estimated)
-        .where(task.taskid == new.id)
+        .where(task.taskid == new.id, task.user_id == user_id)
     )
     if result.rowcount == 0:
         raise NotFoundError("Task not found")
     return new.model_dump()
 
 
-def delete_task(connection, id: int) -> bool:
+def delete_task(connection, user_id: int, id: int) -> bool:
     result = connection.execute(
         delete(task)
-        .where(task.taskid == id)
+        .where(task.taskid == id, task.user_id == user_id)
     )
     if result.rowcount == 0:
         raise NotFoundError("Task not found")

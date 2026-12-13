@@ -9,6 +9,8 @@ on:
     paths:
       - '*.py'
       - controller/**
+      - util/**
+      - scripts/**
       - dto/**
       - requirements.txt
       - web/src/dto/schema.ts
@@ -22,6 +24,8 @@ on:
     paths:
       - '*.py'
       - controller/**
+      - util/**
+      - scripts/**
       - dto/**
       - requirements.txt
       - web/src/dto/schema.ts

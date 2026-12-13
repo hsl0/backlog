@@ -3,7 +3,7 @@ import os
 from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,8 +17,9 @@ from sqlalchemy.exc import (
 )
 from starlette.exceptions import HTTPException
 
-from controller import plans, routines, tasks
-from conn import DB, create_pool
+from controller import auth, plans, routines, tasks
+from util.auth import allowed_origins, csrf_protection
+from util.conn import DB, create_pool
 from service.db import wait_db_connection
 from service.errors import NotFoundError
 
@@ -36,9 +37,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Backlog API", lifespan=lifespan)
-app.include_router(tasks.router)
-app.include_router(plans.router)
-app.include_router(routines.router)
+app.include_router(auth.router)
+for router in (tasks.router, plans.router, routines.router):
+    app.include_router(router, dependencies=[Depends(csrf_protection)])
 
 
 @app.get("/health", tags=["health"])
@@ -95,11 +96,8 @@ async def unexpected_error(request: Request, exc: Exception):
 # Include CORS headers on unexpected errors produced by the outer error handler.
 app = CORSMiddleware(
     app,
-    allow_origins=[
-        origin.strip()
-        for origin in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
-        if origin.strip()
-    ],
+    allow_origins=allowed_origins(),
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-CSRF-Protection"],
 )

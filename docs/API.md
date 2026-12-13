@@ -4,7 +4,7 @@
 
 - **Base URL**: API 서버 주소 (로컬 기본값 `http://localhost:8000`). 프론트엔드에서는 `VITE_API_URL`로 지정합니다.
 - **형식**: 요청과 응답 모두 JSON (`Content-Type: application/json`)
-- **인증**: 없음
+- **인증**: `backlog_session` HttpOnly 쿠키. `/health`, `/docs`, `/openapi.json`과 가입·로그인·로그아웃 외에는 로그인 필요
 - **CORS**: 서버 환경 변수 `CORS_ORIGINS`(쉼표로 구분)에 등록된 origin만 허용. 기본값 `http://localhost:5173`
 - **대화형 문서**: `GET /docs` (FastAPI가 생성하는 Swagger UI), `GET /openapi.json`
 
@@ -17,7 +17,15 @@
 
 요청마다 연결 풀에서 연결을 빌려 성공 응답 전에 커밋하고 실패하면 롤백합니다.
 스키마는 Alembic 마이그레이션(`alembic/versions/`)으로 관리합니다.
-인증이 없으므로 CORS 설정만으로 공개 접근을 보호할 수 없습니다.
+브라우저 요청은 `credentials: 'include'`로 쿠키를 전송합니다. 모든 POST·PUT·DELETE는
+`X-CSRF-Protection: 1` 헤더가 필요합니다. `Origin`이 있으면 `CORS_ORIGINS`의 명시적 출처와
+정확히 일치해야 하며, 외부 출처와 `null` 출처는 403입니다. 비브라우저 클라이언트도 쿠키와
+이 헤더를 보내야 합니다. CORS는 명시된 출처에만 쿠키와 해당 헤더를 허용합니다.
+
+운영은 HTTPS와 `COOKIE_SECURE=true`(기본값)를 사용합니다. false는 localhost HTTP 개발용입니다.
+쿠키는 발급 후 7일간 유지되며 `SameSite=Lax`, `Path=/`, Domain 미지정입니다.
+웹과 API는 같은 사이트에 있어야 합니다. 업무 데이터는 로그인한 사용자에게만 귀속되며
+요청 본문의 `user_id`로 소유권을 지정할 수 없습니다. 타인 리소스는 없는 리소스와 동일한 404입니다.
 
 ### 날짜·시간 형식
 
@@ -50,9 +58,12 @@
 | 코드 | 상황 |
 |---|---|
 | 400 | 요청이 경로와 모순됨. 예: Plan 수정 시 경로와 본문의 `taskid`가 다름 |
+| 401 | 로그인 필요, 세션 만료·폐기, 이메일 또는 비밀번호 불일치 |
+| 403 | CSRF 헤더 누락·불일치 또는 허용하지 않은 Origin |
 | 404 | 리소스가 없음 |
 | 409 | DB 무결성 제약 위반 (예: 중복 키, 하위 작업·계획이 있는 작업 삭제) |
 | 422 | 본문·쿼리 값이 없거나 타입이 틀림, 또는 허용되지 않는 쿼리 조합 |
+| 429 | 인증 시도 제한 초과. `Retry-After` 초 후 재시도 가능 |
 | 500 | 처리되지 않은 서버·DB 오류 |
 | 503 | DB 연결 획득 실패 또는 연결·세션 사용 불가 |
 
@@ -128,6 +139,24 @@ Plan에는 별도의 id가 없습니다. **`(taskid, startdate)`가 키입니다
 ---
 
 ## 엔드포인트
+
+### 계정
+
+| 메서드·경로 | 본문 | 성공 응답 |
+|---|---|---|
+| `POST /auth/register` | `{ "email": "name@example.com", "password": "a long password" }` | 201 `{ "id": 1, "email": "name@example.com" }`, 자동 로그인 |
+| `POST /auth/login` | 동일 | 200 `{ "id": 1, "email": "name@example.com" }`, 새 세션 발급 |
+| `GET /auth/me` | 없음 | 200 `{ "id": 1, "email": "name@example.com" }` |
+| `POST /auth/logout` | 없음 | 204, 현재 세션 폐기·쿠키 삭제. 이미 로그아웃 상태여도 성공 |
+| `PUT /auth/password` | `{ "current_password": "a long password", "new_password": "a new long password" }` | 204, 모든 세션 폐기·쿠키 삭제 |
+
+이메일은 앞뒤 공백 제거와 소문자 변환 후 형식을 검증합니다. 중복 가입은 409입니다.
+비밀번호는 공백을 포함한 15~128자이며 자동 변환하지 않습니다. 현재 비밀번호가 틀리면 400입니다.
+로그인 실패는 이메일 존재 여부와 무관하게 같은 401 메시지를 반환합니다.
+가입·로그인 시 기존 쿠키의 세션은 폐기하며, 독립적으로 로그인한 다른 기기의 세션은 유지합니다.
+로그인과 현재 비밀번호 확인은 같은 이메일 기준 15분에 총 10회, 가입은 IP별 1시간에 5회입니다.
+성공한 시도도 포함합니다. 제한 초과는 429와 `Retry-After`를 반환합니다.
+이메일 인증과 분실 비밀번호 복구는 제공하지 않습니다.
 
 ### 헬스 체크
 

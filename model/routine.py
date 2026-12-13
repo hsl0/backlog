@@ -17,6 +17,7 @@ class RoutineTable(Base):
     __tablename__ = "routine"
 
     routineid: Mapped[int] = mapped_column(Identity(), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("account.id", name="fk_routine_user_id"), index=True)
     routinename: Mapped[str | None] = mapped_column(String)
     day: Mapped[str] = mapped_column(ForeignKey("weekdays.weekday"))
     # Offset from 00:00 UTC of the anchor date (may be negative or >= 24h), not a wall-clock time.

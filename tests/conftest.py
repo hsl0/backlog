@@ -5,6 +5,8 @@ from sqlalchemy.dialects import postgresql
 from fastapi.testclient import TestClient
 
 import backlog
+from util.auth import get_current_user
+from dto.account import User
 
 
 class Connection:
@@ -57,3 +59,14 @@ def client(monkeypatch):
 @pytest.fixture
 def connection():
     return Connection()
+
+
+@pytest.fixture
+def authenticated_client(client):
+    http, pool = client
+    backlog.app.app.dependency_overrides[get_current_user] = lambda: User(id=1, email="test@example.com")
+    http.headers["X-CSRF-Protection"] = "1"
+    try:
+        yield http, pool
+    finally:
+        backlog.app.app.dependency_overrides.clear()

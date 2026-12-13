@@ -19,6 +19,9 @@ on:
       - dto/**
       - model/**
       - service/**
+      - util/**
+      - scripts/**
+      - bin/**
       - alembic/**
       - alembic.ini
       - requirements.txt

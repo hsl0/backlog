@@ -10,7 +10,7 @@ on:
       - model/**
       - alembic/**
       - alembic.ini
-      - conn.py
+      - util/conn.py
       - requirements.txt
       - .github/workflows/schema-drift.yml
 
@@ -21,7 +21,7 @@ on:
       - model/**
       - alembic/**
       - alembic.ini
-      - conn.py
+      - util/conn.py
       - requirements.txt
       - .github/workflows/schema-drift.yml
 

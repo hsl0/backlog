@@ -38,11 +38,13 @@ services:
       DB_USER: ${DB_USER:-backlog}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       CORS_ORIGINS: http://localhost:8080
+      # Compose serves localhost over HTTP; production HTTPS must use true.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
       - "8000:8000"
     networks: [backend]
     healthcheck:
-      test: ["CMD", "python", "healthcheck.py"]
+      test: ["CMD", "python", "bin/healthcheck.py"]
       interval: 10s
       start_period: 10s
       start_interval: 1s
