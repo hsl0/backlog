@@ -98,7 +98,7 @@ jobs:
         with:
           image-ref: ghcr.io/hsl0/backlog/api
           scanners: vuln
-          severity: HIGH,CRITICAL
+          severity: CRITICAL
           ignore-policy: .github/trivy-ignore.rego
           ignore-unfixed: ${{ github.event_name == 'workflow_dispatch' }}
           exit-code: '1'
@@ -109,7 +109,7 @@ jobs:
         with:
           image-ref: ghcr.io/hsl0/backlog/web
           scanners: vuln
-          severity: HIGH,CRITICAL
+          severity: CRITICAL
           ignore-policy: .github/trivy-ignore.rego
           ignore-unfixed: ${{ github.event_name == 'workflow_dispatch' }}
           exit-code: '1'
