@@ -57,10 +57,11 @@ services:
     image: ghcr.io/hsl0/backlog/web
     build:
       context: web
-      args:
-        VITE_API_URL: http://localhost:8000
     ports:
       - "8080:80"
+    configs:
+      - source: web_config
+        target: /usr/share/nginx/html/config.js
     depends_on:
       - api
     restart: unless-stopped
@@ -70,3 +71,8 @@ networks:
 
 volumes:
   pgdata:
+
+configs:
+  web_config:
+    content: |
+      globalThis.BACKLOG_API_URI = 'http://localhost:8000';

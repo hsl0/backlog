@@ -1,4 +1,4 @@
-const API_URL = (import.meta.env?.VITE_API_URL ?? 'http://localhost:8000').replace(/\/$/, '');
+const apiBaseUrl = globalThis.BACKLOG_API_URI ?? '/api';
 
 export class ApiError extends Error {
 	readonly status: number;
@@ -8,8 +8,12 @@ export class ApiError extends Error {
 	}
 }
 
-export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-	const response = await fetch(`${API_URL}${path}`, {
+export async function request<T>(
+	path: string,
+	method = 'GET',
+	body?: unknown
+): Promise<T> {
+	const response = await fetch(`${apiBaseUrl}${path}`, {
 		method,
 		credentials: 'include',
 		headers: {
@@ -27,8 +31,14 @@ export async function request<T>(path: string, method = 'GET', body?: unknown): 
 		} catch {
 			// Proxies may return an HTML or empty error response.
 		}
-		if (response.status === 401 && path !== '/auth/login' && path !== '/auth/me' && typeof window !== 'undefined') {
-			const next = window.location.pathname + window.location.search + window.location.hash;
+		if (
+			response.status === 401 &&
+			path !== '/auth/login' &&
+			path !== '/auth/me' &&
+			typeof window !== 'undefined'
+		) {
+			const next =
+				window.location.pathname + window.location.search + window.location.hash;
 			window.location.replace(`/login?${new URLSearchParams({ next })}`);
 		}
 		throw new ApiError(message, response.status);

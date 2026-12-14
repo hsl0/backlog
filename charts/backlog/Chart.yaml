@@ -1,0 +1,13 @@
+apiVersion: v2
+name: backlog
+description: FastAPI + React + PostgreSQL backlog application
+type: application
+version: 0.1.0
+appVersion: "latest"
+kubeVersion: ">=1.26.0-0"
+keywords:
+  - backlog
+  - fastapi
+  - react
+  - postgresql
+  - gateway-api

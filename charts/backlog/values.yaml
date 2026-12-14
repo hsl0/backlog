@@ -1,0 +1,175 @@
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+api:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/hsl0/backlog/api
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  # When empty, auto-derived from gateway.scheme + gateway.hostname if gateway.enabled is true,
+  # or defaults to ["http://localhost:8080"] for local port-forward testing.
+  corsOrigins: []
+  # Production HTTPS must use true; set false only for local HTTP port-forward testing.
+  cookieSecure: true
+  # Comma-separated trusted proxy CIDRs/IPs for uvicorn --forwarded-allow-ips (e.g. "10.0.0.0/8").
+  forwardedAllowIps: ""
+  workers: 1
+  extraArgs: []
+  extraEnv: []
+  extraEnvFrom: []
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65534
+    runAsGroup: 65534
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+web:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/hsl0/backlog/web
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+  # When empty, auto-derived:
+  # - gateway.enabled & routingMode=subdomain -> <scheme>://<apiHostname>
+  # - gateway.enabled & routingMode=path -> gateway.apiPathPrefix (default "/api")
+  # - otherwise -> "/api"
+  apiUrl: ""
+  podAnnotations: {}
+  podLabels: {}
+  # nginx:alpine binds port 80 as root by default. Harden here if using an unprivileged web image.
+  podSecurityContext: {}
+  securityContext: {}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+migration:
+  enabled: true
+  # auto: uses initContainer when postgresql.enabled=true (avoids pre-install deadlock)
+  #       and Helm hook Job when postgresql.enabled=false.
+  # Allowed values: auto, initContainer, hook
+  mode: auto
+  waitTimeoutSeconds: 120
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  hookDeletePolicy: "before-hook-creation,hook-succeeded"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "17"
+    pullPolicy: IfNotPresent
+  auth:
+    database: backlog
+    username: backlog
+    # Leave empty to auto-generate a random 32-char password on install (use existingSecret in production/GitOps).
+    password: ""
+    existingSecret: ""
+    secretKeys:
+      password: password
+  service:
+    port: 5432
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 8Gi
+  podAnnotations: {}
+  podLabels: {}
+  podSecurityContext:
+    fsGroup: 999
+  securityContext: {}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+externalDatabase:
+  host: ""
+  port: 5432
+  database: backlog
+  username: backlog
+  password: ""
+  existingSecret: ""
+  secretKeys:
+    password: password
+
+gateway:
+  enabled: false
+  parentRefs: []
+  # Allowed values: path, subdomain
+  routingMode: path
+  # Allowed values: http, https
+  scheme: https
+  hostname: ""
+  apiPathPrefix: /api
+  apiHostname: ""
+  annotations: {}

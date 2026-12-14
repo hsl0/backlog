@@ -49,7 +49,7 @@ test('all existing service functions use the REST contract', async () => {
 	];
 	for (const [call, method, path, body] of cases) {
 		const result = await call();
-		assert.deepEqual(calls.at(-1), { url: `http://localhost:8000${path}`, method, body });
+		assert.deepEqual(calls.at(-1), { url: `/api${path}`, method, body });
 		if (method === 'DELETE' || call === waitDBConnection) assert.equal(result, true);
 	}
 });
@@ -67,4 +67,24 @@ test('non-JSON errors have an HTTP fallback', async () => {
 test('network errors propagate to existing error boundaries', async () => {
 	mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
 	await assert.rejects(waitDBConnection(), { message: 'Failed to fetch' });
+});
+
+test('runtime BACKLOG_API_URI overrides default /api prefix', async () => {
+	const urls: string[] = [];
+	mock.method(globalThis, 'fetch', async (url: string) => {
+		urls.push(url);
+		return Response.json({ status: 'ok' });
+	});
+	const hadOwn = Object.prototype.hasOwnProperty.call(globalThis, 'BACKLOG_API_URI');
+	const previous = globalThis.BACKLOG_API_URI;
+	try {
+		globalThis.BACKLOG_API_URI = 'https://api.example.com';
+		await request('/health');
+		delete globalThis.BACKLOG_API_URI;
+		await request('/health');
+	} finally {
+		if (hadOwn) globalThis.BACKLOG_API_URI = previous;
+		else delete globalThis.BACKLOG_API_URI;
+	}
+	assert.deepEqual(urls, ['https://api.example.com/health', '/api/health']);
 });

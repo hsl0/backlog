@@ -63,10 +63,12 @@ Node.js 24 이상에서 실행합니다. 웹은 API 서버와 별도로 호스�
 ```bash
 cd web
 npm ci
-cp .env.example .env
-# VITE_API_URL을 브라우저에서 접근 가능한 API 서버 주소로 설정합니다.
 npm run dev
 ```
+
+웹 클라이언트는 `/config.js`의 `globalThis.BACKLOG_API_URI`를 API 기준 경로로
+사용하며 기본값은 상대 경로 `'/api'`입니다. 로컬 `npm run dev`에서는 Vite 개발 서버가
+`/api/*` 요청을 `http://127.0.0.1:8000`으로 프록시합니다.
 
 웹의 API 타입(`web/src/dto/schema.ts`)은 API 서버의 OpenAPI 스키마에서 생성합니다.
 백엔드 DTO나 엔드포인트를 바꾸면 아래를 실행하고 생성된 `schema.ts`를 함께 커밋합니다.
@@ -80,9 +82,10 @@ cd web
 npm run generate:api
 ```
 
-`VITE_API_URL`은 빌드 시 적용됩니다. 운영 웹은 `npm run build`로 생성한
-`web/dist`를 정적 호스트에 배포합니다. API 서버의 `CORS_ORIGINS`에는 허용할 웹
-출처를 쉼표로 구분해 지정합니다. 출처에는 스킴·호스트·포트가 포함되며 경로는 없습니다.
+운영 웹은 `npm run build`로 생성한 `web/dist`를 정적 호스트에 배포합니다. 리버스 프록시
+나 Gateway가 `/api/*`를 API 서버로 라우팅하면 기본값(`'/api'`) 그대로 동작하며, API를
+별도 도메인으로 두는 경우 `/config.js`에서 `globalThis.BACKLOG_API_URI`를 지정하고
+API 서버의 `CORS_ORIGINS`에 허용할 웹 출처(스킴·호스트·포트, 경로 제외)를 쉼표로 구분해 지정합니다.
 
 ## Docker 이미지
 
@@ -93,7 +96,8 @@ cp .env.example .env   # DB_PASSWORD 설정
 docker compose up -d --build
 ```
 
-웹은 `http://localhost:8080`, API는 `http://localhost:8000`입니다. `up`할 때마다 `migrate`가
+웹은 `http://localhost:8080`, API는 `http://localhost:8000`입니다. Compose는 `/config.js`로
+`globalThis.BACKLOG_API_URI = 'http://localhost:8000'`을 주입합니다. `up`할 때마다 `migrate`가
 `alembic upgrade head`로 남은 마이그레이션을 적용하고 끝나며, API는 그 뒤에 시작합니다. DB 데이터는 `pgdata` 볼륨에 남으며
 `docker compose down -v`로 지웁니다. Compose는 `.env`의 `DB_HOST`·`CORS_ORIGINS`를 쓰지 않습니다.
 
@@ -101,18 +105,53 @@ docker compose up -d --build
 
 ```bash
 docker build -t backlog-api .
-docker build -t backlog-web --build-arg VITE_API_URL=http://localhost:8000 web
+docker build -t backlog-web web
 
 docker run --rm --env-file .env backlog-api alembic upgrade head
 docker run -d -p 8000:8000 --env-file .env backlog-api
-docker run -d -p 8080:80 backlog-web
+docker run -d -p 8080:80 -v /path/to/config.js:/usr/share/nginx/html/config.js:ro backlog-web
 ```
 
 API 컨테이너에서 `DB_HOST`는 컨테이너 안에서 접근 가능한 주소여야 합니다
 (같은 Docker 네트워크의 DB 컨테이너 이름, 또는 호스트 DB면 `host.docker.internal`).
-웹 이미지는 `VITE_API_URL`을 빌드 시점에 고정하므로 API 주소가 바뀌면 다시 빌드합니다.
+웹 이미지의 `/config.js`는 실행 시점에 마운트하여 API 주소를 바꿀 수 있습니다(예: `globalThis.BACKLOG_API_URI = 'http://localhost:8000';`).
 `CORS_ORIGINS`에 웹 주소(위 예시는 `http://localhost:8080`)를 넣어야 합니다.
 이미지를 단독 실행할 때도 localhost HTTP라면 `COOKIE_SECURE=false`를 설정해야 로그인 쿠키를 사용할 수 있습니다.
+
+## Kubernetes (Helm)
+
+`charts/backlog` 차트로 PostgreSQL 17, Alembic 마이그레이션, API, 웹을 배포할 수 있습니다.
+내장 PostgreSQL(`StatefulSet`)을 기본으로 사용하며, `gateway.enabled=true`로 Gateway API `HTTPRoute`를 생성합니다.
+
+```bash
+# 1) 단일 호스트 경로 라우팅 (/ -> web, /api -> api, 기본 BACKLOG_API_URI='/api')
+helm install backlog charts/backlog \
+  --set gateway.enabled=true \
+  --set gateway.parentRefs[0].name=main-gateway \
+  --set gateway.parentRefs[0].namespace=gateway-system \
+  --set gateway.hostname=backlog.example.com
+
+# 2) 서브도메인 분리 (backlog.example.com / api.backlog.example.com)
+helm install backlog charts/backlog \
+  --set gateway.enabled=true \
+  --set gateway.routingMode=subdomain \
+  --set gateway.parentRefs[0].name=main-gateway \
+  --set gateway.hostname=backlog.example.com \
+  --set gateway.apiHostname=api.backlog.example.com
+
+# 3) 외부 PostgreSQL + 기존 Secret 사용 (운영/GitOps 권장)
+helm install backlog charts/backlog \
+  --set postgresql.enabled=false \
+  --set externalDatabase.host=pg.example.internal \
+  --set externalDatabase.existingSecret=backlog-db-secret
+
+# 배포 검증
+helm test backlog
+```
+
+내장 PostgreSQL을 사용할 때는 `api` 파드의 `initContainer`가 `pg_advisory_lock`을 획득한 뒤
+`alembic upgrade head`를 실행하며, 외부 PostgreSQL 사용 시에는 Helm 훅 `Job`으로 마이그레이션을 실행합니다.
+자세한 옵션은 [values.yaml](charts/backlog/values.yaml)을 참고하세요.
 
 ## 검증
 

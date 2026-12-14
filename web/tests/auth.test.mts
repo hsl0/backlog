@@ -20,7 +20,7 @@ test('auth services send cookies and protect every mutation, including logout wi
 	await getCurrentUser();
 	await logout();
 	await changePassword(password);
-	assert.deepEqual(calls.map(({ path, options }) => [path.replace('http://localhost:8000', ''), options.method, options.credentials, options.headers, options.body]), [
+	assert.deepEqual(calls.map(({ path, options }) => [path.replace(/^\/api/, ''), options.method, options.credentials, options.headers, options.body]), [
 		['/auth/register', 'POST', 'include', { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, JSON.stringify(credentials)],
 		['/auth/login', 'POST', 'include', { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, JSON.stringify(credentials)],
 		['/auth/me', 'GET', 'include', {}, undefined],
