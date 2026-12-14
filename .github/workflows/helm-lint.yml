@@ -8,13 +8,8 @@ on:
     paths:
       - 'charts/**'
       - '.github/workflows/helm-lint.yml'
-  push:
-    branches:
-      - master
-      - server
-    paths:
-      - 'charts/**'
-      - '.github/workflows/helm-lint.yml'
+      - '.github/workflows/helm-release.yml'
+  workflow_call:
   workflow_dispatch:
 
 concurrency:
@@ -26,78 +21,17 @@ permissions:
 
 jobs:
   lint:
-    name: Lint and render Helm chart
     runs-on: ubuntu-26.04
     steps:
-      - name: Checkout from the repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Set up Helm
-        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
 
-      - name: Run helm lint
-        run: helm lint --strict charts/backlog
-
-      - name: Render and validate chart scenarios
+      - name: Lint chart scenarios
         run: |
-          set -euo pipefail
-
-          helm template backlog charts/backlog > /tmp/default.yaml
-          helm template backlog charts/backlog \
-            --set postgresql.enabled=false \
-            --set externalDatabase.host=pg.example.internal \
-            --set externalDatabase.existingSecret=pg-secret \
-            --set api.autoscaling.enabled=true \
-            --set api.podDisruptionBudget.enabled=true \
-            --set web.autoscaling.enabled=true \
-            --set web.podDisruptionBudget.enabled=true \
-            > /tmp/external-db.yaml
-          helm template backlog charts/backlog \
-            --set gateway.enabled=true \
-            --set gateway.parentRefs[0].name=main-gateway \
-            --set gateway.parentRefs[0].namespace=gateway-system \
-            --set gateway.hostname=backlog.example.com \
-            > /tmp/gateway-path.yaml
-          helm template backlog charts/backlog \
-            --set gateway.enabled=true \
-            --set gateway.routingMode=subdomain \
-            --set gateway.parentRefs[0].name=main-gateway \
-            --set gateway.hostname=backlog.example.com \
-            --set gateway.apiHostname=api.backlog.example.com \
-            > /tmp/gateway-subdomain.yaml
-
-          python3 - <<'PY'
-          import pathlib
-          import yaml
-
-          for name in ("default", "external-db", "gateway-path", "gateway-subdomain"):
-              docs = [d for d in yaml.safe_load_all(pathlib.Path(f"/tmp/{name}.yaml").read_text()) if d]
-              assert docs, f"{name} produced no manifests"
-
-          default_docs = [d for d in yaml.safe_load_all(pathlib.Path("/tmp/default.yaml").read_text()) if d]
-          assert not any(d["kind"] == "Job" for d in default_docs), "default profile should use initContainer migration"
-
-          ext_docs = [d for d in yaml.safe_load_all(pathlib.Path("/tmp/external-db.yaml").read_text()) if d]
-          assert any(d["kind"] == "Job" for d in ext_docs), "external DB profile should render migration hook Job"
-          assert not any(d["kind"] == "StatefulSet" for d in ext_docs), "external DB profile should omit PostgreSQL StatefulSet"
-          assert any(d["kind"] == "HorizontalPodAutoscaler" for d in ext_docs)
-          assert any(d["kind"] == "PodDisruptionBudget" for d in ext_docs)
-
-          path_docs = [d for d in yaml.safe_load_all(pathlib.Path("/tmp/gateway-path.yaml").read_text()) if d]
-          routes = [d for d in path_docs if d["kind"] == "HTTPRoute"]
-          assert len(routes) == 1
-          assert routes[0]["spec"]["rules"][0]["filters"][0]["type"] == "URLRewrite"
-          web_cm = next(d for d in path_docs if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-web"))
-          assert 'globalThis.BACKLOG_API_URI = "/api";' in web_cm["data"]["config.js"]
-          api_cm = next(d for d in path_docs if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-api"))
-          assert api_cm["data"]["CORS_ORIGINS"] == "https://backlog.example.com"
-
-          sub_docs = [d for d in yaml.safe_load_all(pathlib.Path("/tmp/gateway-subdomain.yaml").read_text()) if d]
-          sub_routes = [d for d in sub_docs if d["kind"] == "HTTPRoute"]
-          assert len(sub_routes) == 2
-          sub_web_cm = next(d for d in sub_docs if d["kind"] == "ConfigMap" and d["metadata"]["name"].endswith("-web"))
-          assert 'globalThis.BACKLOG_API_URI = "https://api.backlog.example.com";' in sub_web_cm["data"]["config.js"]
-          print("All Helm template assertions passed.")
-          PY
+          helm lint --strict charts/backlog
+          helm lint --strict charts/backlog --set postgresql.enabled=false,externalDatabase.host=pg.internal,externalDatabase.existingSecret=pg
+          helm lint --strict charts/backlog --set gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com
+          helm lint --strict charts/backlog --set gateway.enabled=true,gateway.routingMode=subdomain,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com

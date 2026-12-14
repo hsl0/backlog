@@ -2,7 +2,8 @@ apiVersion: v2
 name: backlog
 description: FastAPI + React + PostgreSQL backlog application
 type: application
-version: 0.1.0
+# Placeholder; release version SSoT is the Git tag (helm/v<version>) injected via helm package --version.
+version: 0.0.0-dev
 appVersion: "latest"
 kubeVersion: ">=1.26.0-0"
 keywords:

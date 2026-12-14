@@ -1,0 +1,34 @@
+name: Helm chart release
+
+on:
+  push:
+    tags:
+      - 'helm/v*'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    uses: ./.github/workflows/helm-lint.yml
+
+  release:
+    needs: [lint]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+
+      - name: Package chart
+        run: helm package charts/backlog -d dist --version "${GITHUB_REF_NAME#helm/v}"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        with:
+          files: dist/*.tgz
+          generate_release_notes: true

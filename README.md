@@ -153,6 +153,17 @@ helm test backlog
 `alembic upgrade head`를 실행하며, 외부 PostgreSQL 사용 시에는 Helm 훅 `Job`으로 마이그레이션을 실행합니다.
 자세한 옵션은 [values.yaml](charts/backlog/values.yaml)을 참고하세요.
 
+패키징된 차트는 [GitHub Releases](https://github.com/hsl0/backlog/releases)에 `backlog-<version>.tgz`로 배포되며,
+`helm/v<version>` Git 태그를 푸시하면(`git tag helm/v0.1.0 && git push origin helm/v0.1.0`) 새 릴리스가 자동으로 생성됩니다.
+
+```bash
+# GitHub Release에서 직접 설치
+helm install backlog https://github.com/hsl0/backlog/releases/download/helm%2Fv0.1.0/backlog-0.1.0.tgz \
+  --set gateway.enabled=true \
+  --set gateway.parentRefs[0].name=main-gateway \
+  --set gateway.hostname=backlog.example.com
+```
+
 ## 검증
 
 ```bash
