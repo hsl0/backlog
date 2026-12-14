@@ -1,5 +1,3 @@
-const apiBaseUrl = globalThis.BACKLOG_API_URI ?? '/api';
-
 export class ApiError extends Error {
 	readonly status: number;
 	constructor(message: string, status: number) {
@@ -13,6 +11,7 @@ export async function request<T>(
 	method = 'GET',
 	body?: unknown
 ): Promise<T> {
+	const apiBaseUrl = globalThis.BACKLOG_API_URI ?? '/api';
 	const response = await fetch(`${apiBaseUrl}${path}`, {
 		method,
 		credentials: 'include',
