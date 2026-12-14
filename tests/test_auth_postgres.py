@@ -38,6 +38,11 @@ def migration(revision):
     return module
 
 
+def all_migrations():
+    paths = sorted((Path(__file__).parents[1] / "alembic/versions").glob("[0-9]*_*.py"))
+    return [migration(path.name.split("_", 1)[0]) for path in paths]
+
+
 @pytest.fixture
 def postgres(monkeypatch):
     admin = create_pool(URL)
@@ -49,8 +54,8 @@ def postgres(monkeypatch):
     try:
         with pool.begin() as connection:
             with Operations.context(MigrationContext.configure(connection)):
-                migration("0001").upgrade()
-                migration("0002").upgrade()
+                for step in all_migrations():
+                    step.upgrade()
         monkeypatch.setenv("COOKIE_SECURE", "false")
         monkeypatch.setattr(backlog, "create_pool", lambda: pool)
         with TestClient(backlog.app, raise_server_exceptions=False) as http:
@@ -270,7 +275,10 @@ def test_migration_matches_models_and_preserves_unowned_data(postgres):
     with pool.begin() as connection:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
         with Operations.context(MigrationContext.configure(connection)):
-            migration("0002").downgrade()
+            for step in reversed(all_migrations()):
+                step.downgrade()
+                if step.revision == "0002":
+                    break
         connection.execute(text("INSERT INTO task (taskname, estimated) VALUES ('preserve me', 1)"))
     with pytest.raises(DBAPIError, match="requires empty"):
         with pool.begin() as connection:
