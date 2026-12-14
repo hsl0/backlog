@@ -8,8 +8,9 @@ import os
 
 import pytest
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy import insert
+from sqlalchemy import insert, select
 from model.account import UserTable
+from model.plan import PlanTable
 
 from util.conn import create_pool
 from service import plan, routine, task
@@ -51,6 +52,8 @@ def test_task_and_plan_round_trip(db):
     plan.update_plan(db, db.info["user_id"], child["id"], key, {"taskid": child["id"], "startdate": "2026-11-25T00:00:00Z", "estimated": 2})
     assert [p["startdate"] for p in plan.get_plans_by_task_id(db, db.info["user_id"], child["id"])] == ["2026-11-24T00:00:00Z", "2026-11-25T00:00:00Z"]
     assert plan.delete_plan(db, db.info["user_id"], child["id"], "2026-11-25T00:00:00Z")
+    assert task.delete_task(db, db.info["user_id"], child["id"])
+    assert db.execute(select(PlanTable.taskid).where(PlanTable.taskid == child["id"])).first() is None
 
 
 def test_update_task_writes_each_column(db):
