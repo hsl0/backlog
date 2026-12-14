@@ -1,0 +1,92 @@
+{{- $apiPath := include "backlog.apiPath" . }}
+{{- $apiUri := "/api" }}
+{{- if .Values.gateway.enabled }}
+  {{- if .Values.gateway.apiHostname }}
+    {{- $apiUri = printf "%s://%s%s" .Values.gateway.scheme .Values.gateway.apiHostname (ternary "" $apiPath (eq $apiPath "/")) }}
+  {{- else }}
+    {{- $apiUri = $apiPath }}
+  {{- end }}
+{{- end }}
+{{- $customApi := ne $apiUri "/api" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "backlog.fullname" . }}-web
+  labels:
+    {{- include "backlog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      {{- if $customApi }}
+      annotations:
+        backlog/api-uri: {{ $apiUri | quote }}
+      {{- end }}
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: web
+    spec:
+      containers:
+        - name: web
+          image: {{ .Values.web.image }}
+          ports:
+            - containerPort: 80
+          {{- if $customApi }}
+          volumeMounts:
+            - name: config
+              mountPath: /usr/share/nginx/html/config.js
+              subPath: config.js
+              readOnly: true
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.web.resources | nindent 12 }}
+      {{- if $customApi }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "backlog.fullname" . }}-web
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "backlog.fullname" . }}-web
+  labels:
+    {{- include "backlog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 80
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: web
+{{- if $customApi }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "backlog.fullname" . }}-web
+  labels:
+    {{- include "backlog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+data:
+  config.js: |
+    globalThis.BACKLOG_API_URI = {{ $apiUri | quote }};
+{{- end }}

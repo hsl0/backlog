@@ -31,7 +31,9 @@ jobs:
 
       - name: Lint chart scenarios
         run: |
-          helm lint --strict charts/backlog
-          helm lint --strict charts/backlog --set postgresql.enabled=false,externalDatabase.host=pg.internal,externalDatabase.existingSecret=pg
-          helm lint --strict charts/backlog --set gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com
-          helm lint --strict charts/backlog --set gateway.enabled=true,gateway.routingMode=subdomain,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com
+          helm lint --strict charts/backlog --set db.password=test
+          helm lint --strict charts/backlog --set postgresql.enabled=false,db.host=pg.internal,db.existingSecret=pg
+          helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com
+          helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiPathPrefix=/backend
+          helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com
+          helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com,gateway.apiPathPrefix=/v1

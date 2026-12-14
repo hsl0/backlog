@@ -121,36 +121,33 @@ API 컨테이너에서 `DB_HOST`는 컨테이너 안에서 접근 가능한 주�
 ## Kubernetes (Helm)
 
 `charts/backlog` 차트로 PostgreSQL 17, Alembic 마이그레이션, API, 웹을 배포할 수 있습니다.
-내장 PostgreSQL(`StatefulSet`)을 기본으로 사용하며, `gateway.enabled=true`로 Gateway API `HTTPRoute`를 생성합니다.
+내장 PostgreSQL(`StatefulSet`)을 기본으로 사용하며, `gateway.enabled=true`로 Gateway API `HTTPRoute`(`/` → web, `/api` → api)를 생성합니다.
 
 ```bash
-# 1) 단일 호스트 경로 라우팅 (/ -> web, /api -> api, 기본 BACKLOG_API_URI='/api')
+# 1) 기본 설치 (내장 PostgreSQL + Gateway API)
 helm install backlog charts/backlog \
+  --set db.password=change-me \
   --set gateway.enabled=true \
   --set gateway.parentRefs[0].name=main-gateway \
   --set gateway.parentRefs[0].namespace=gateway-system \
   --set gateway.hostname=backlog.example.com
 
-# 2) 서브도메인 분리 (backlog.example.com / api.backlog.example.com)
+# 2) 별도 API 도메인 분리 (예: api.backlog.example.com의 /로 API 라우팅)
 helm install backlog charts/backlog \
+  --set db.password=change-me \
   --set gateway.enabled=true \
-  --set gateway.routingMode=subdomain \
   --set gateway.parentRefs[0].name=main-gateway \
   --set gateway.hostname=backlog.example.com \
   --set gateway.apiHostname=api.backlog.example.com
 
-# 3) 외부 PostgreSQL + 기존 Secret 사용 (운영/GitOps 권장)
+# 3) 외부 PostgreSQL + 기존 Secret 사용
 helm install backlog charts/backlog \
   --set postgresql.enabled=false \
-  --set externalDatabase.host=pg.example.internal \
-  --set externalDatabase.existingSecret=backlog-db-secret
-
-# 배포 검증
-helm test backlog
+  --set db.host=pg.example.internal \
+  --set db.existingSecret=backlog-db-secret
 ```
 
-내장 PostgreSQL을 사용할 때는 `api` 파드의 `initContainer`가 `pg_advisory_lock`을 획득한 뒤
-`alembic upgrade head`를 실행하며, 외부 PostgreSQL 사용 시에는 Helm 훅 `Job`으로 마이그레이션을 실행합니다.
+Alembic 마이그레이션은 Helm 훅 Job(`post-install`, `pre-upgrade`)으로 실행됩니다.
 자세한 옵션은 [values.yaml](charts/backlog/values.yaml)을 참고하세요.
 
 패키징된 차트는 [GitHub Releases](https://github.com/hsl0/backlog/releases)에 `backlog-<version>.tgz`로 배포되며,
@@ -159,6 +156,7 @@ helm test backlog
 ```bash
 # GitHub Release에서 직접 설치
 helm install backlog https://github.com/hsl0/backlog/releases/download/helm%2Fv0.1.0/backlog-0.1.0.tgz \
+  --set db.password=change-me \
   --set gateway.enabled=true \
   --set gateway.parentRefs[0].name=main-gateway \
   --set gateway.hostname=backlog.example.com
