@@ -37,3 +37,4 @@ jobs:
           helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiPathPrefix=/backend
           helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com
           helm lint --strict charts/backlog --set db.password=test,gateway.enabled=true,gateway.parentRefs[0].name=gw,gateway.hostname=backlog.example.com,gateway.apiHostname=api.backlog.example.com,gateway.apiPathPrefix=/v1
+          helm lint --strict charts/backlog --set db.password=test,metrics.enabled=false

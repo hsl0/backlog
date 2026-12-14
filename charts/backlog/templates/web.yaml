@@ -23,9 +23,16 @@ spec:
       app.kubernetes.io/component: web
   template:
     metadata:
-      {{- if $customApi }}
+      {{- if or $customApi .Values.metrics.enabled }}
       annotations:
+        {{- if $customApi }}
         backlog/api-uri: {{ $apiUri | quote }}
+        {{- end }}
+        {{- if .Values.metrics.enabled }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9113"
+        prometheus.io/path: "/metrics"
+        {{- end }}
       {{- end }}
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
@@ -55,6 +62,21 @@ spec:
             periodSeconds: 15
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+        {{- if .Values.metrics.enabled }}
+        - name: nginx-exporter
+          image: {{ .Values.metrics.nginxExporterImage }}
+          args:
+            - --nginx.scrape-uri=http://127.0.0.1:8080/stub_status
+          ports:
+            - name: metrics
+              containerPort: 9113
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+        {{- end }}
       {{- if $customApi }}
       volumes:
         - name: config
@@ -72,8 +94,14 @@ metadata:
 spec:
   type: ClusterIP
   ports:
-    - port: 80
+    - name: http
+      port: 80
       targetPort: 80
+    {{- if .Values.metrics.enabled }}
+    - name: metrics
+      port: 9113
+      targetPort: metrics
+    {{- end }}
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: web

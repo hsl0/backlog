@@ -9,8 +9,14 @@ metadata:
 spec:
   type: ClusterIP
   ports:
-    - port: 5432
+    - name: postgres
+      port: 5432
       targetPort: 5432
+    {{- if .Values.metrics.enabled }}
+    - name: metrics
+      port: 9187
+      targetPort: metrics
+    {{- end }}
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: postgresql
@@ -31,6 +37,12 @@ spec:
       app.kubernetes.io/component: postgresql
   template:
     metadata:
+      {{- if .Values.metrics.enabled }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9187"
+        prometheus.io/path: "/metrics"
+      {{- end }}
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: postgresql
@@ -64,6 +76,29 @@ spec:
             periodSeconds: 5
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}
+        {{- if .Values.metrics.enabled }}
+        - name: postgres-exporter
+          image: {{ .Values.metrics.postgresExporterImage }}
+          ports:
+            - name: metrics
+              containerPort: 9187
+          env:
+            - name: DATA_SOURCE_URI
+              value: {{ printf "localhost:5432/%s?sslmode=disable" .Values.db.name | quote }}
+            - name: DATA_SOURCE_USER
+              value: {{ .Values.db.user | quote }}
+            - name: DATA_SOURCE_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backlog.dbSecretName" . }}
+                  key: password
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+        {{- end }}
   volumeClaimTemplates:
     - metadata:
         name: data

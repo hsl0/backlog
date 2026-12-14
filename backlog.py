@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -94,6 +95,7 @@ async def unexpected_error(request: Request, exc: Exception):
 
 
 # Include CORS headers on unexpected errors produced by the outer error handler.
+Instrumentator().instrument(app).expose(app, include_in_schema=False)
 app = CORSMiddleware(
     app,
     allow_origins=allowed_origins(),

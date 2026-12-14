@@ -47,3 +47,8 @@ gateway:
   apiHostname: ""       # Optional: e.g. api.backlog.example.com
   apiPathPrefix: ""     # Empty -> "/" if apiHostname is set, else "/api"; explicit value is used as-is
   scheme: https
+
+metrics:
+  enabled: true
+  postgresExporterImage: prometheuscommunity/postgres-exporter:v0.21.1
+  nginxExporterImage: nginx/nginx-prometheus-exporter:1.5.4

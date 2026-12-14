@@ -148,6 +148,7 @@ helm install backlog charts/backlog \
 ```
 
 Alembic 마이그레이션은 Helm 훅 Job(`post-install`, `pre-upgrade`)으로 실행됩니다.
+기본으로 각 Pod(`api:8000/metrics`, `web:9113/metrics`, `db:9187/metrics`)에 Prometheus 메트릭이 활성화되며, `metrics.enabled=false`로 끌 수 있습니다.
 자세한 옵션은 [values.yaml](charts/backlog/values.yaml)을 참고하세요.
 
 패키징된 차트는 [GitHub Releases](https://github.com/hsl0/backlog/releases)에 `backlog-<version>.tgz`로 배포되며,

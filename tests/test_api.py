@@ -190,3 +190,10 @@ def test_openapi_and_unknown_route(authenticated_client):
     http, _ = authenticated_client
     assert http.get("/openapi.json").status_code == 200
     assert http.get("/missing").json() == {"errorText": "Not Found"}
+
+
+def test_metrics_endpoint(authenticated_client):
+    http, _ = authenticated_client
+    response = http.get("/metrics")
+    assert response.status_code == 200
+    assert "http_requests_total" in response.text or "http_request_duration_seconds" in response.text
