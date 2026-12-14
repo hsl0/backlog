@@ -36,12 +36,47 @@ export default function Login({ signup = false }: { signup?: boolean }) {
 				<form onSubmit={submit}>
 					<Stack>
 						<Title order={1}>{signup ? '회원가입' : '로그인'}</Title>
-						{!signup && new URLSearchParams(location.search).has('passwordChanged') && <Text role="status">비밀번호를 변경했습니다. 다시 로그인하세요.</Text>}
-						<TextInput label="이메일" type="email" autoComplete="username" required maxLength={254} value={email} onChange={(event) => setEmail(event.currentTarget.value)} />
-						<PasswordInput label="비밀번호" description="공백을 포함하여 15~128자" autoComplete={signup ? 'new-password' : 'current-password'} required minLength={15} maxLength={128} value={password} onChange={(event) => setPassword(event.currentTarget.value)} />
-						{error && <Text c="red" role="alert">{error}</Text>}
-						<Button type="submit" loading={pending}>{signup ? '가입하기' : '로그인'}</Button>
-						<Anchor component={Link} to={`${signup ? '/login' : '/register'}${location.search}`}>{signup ? '로그인으로 돌아가기' : '계정 만들기'}</Anchor>
+						{!signup &&
+							new URLSearchParams(location.search).has(
+								'passwordChanged'
+							) && (
+								<Text role="status">
+									비밀번호를 변경했습니다. 다시 로그인하세요.
+								</Text>
+							)}
+						<TextInput
+							label="이메일"
+							type="email"
+							autoComplete="username"
+							required
+							maxLength={254}
+							value={email}
+							onChange={(event) => setEmail(event.currentTarget.value)}
+						/>
+						<PasswordInput
+							label="비밀번호"
+							description="공백을 포함하여 10~128자"
+							autoComplete={signup ? 'new-password' : 'current-password'}
+							required
+							minLength={10}
+							maxLength={128}
+							value={password}
+							onChange={(event) => setPassword(event.currentTarget.value)}
+						/>
+						{error && (
+							<Text c="red" role="alert">
+								{error}
+							</Text>
+						)}
+						<Button type="submit" loading={pending}>
+							{signup ? '가입하기' : '로그인'}
+						</Button>
+						<Anchor
+							component={Link}
+							to={`${signup ? '/login' : '/register'}${location.search}`}
+						>
+							{signup ? '로그인으로 돌아가기' : '계정 만들기'}
+						</Anchor>
 					</Stack>
 				</form>
 			</Paper>

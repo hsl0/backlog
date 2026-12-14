@@ -26,7 +26,11 @@ def test_credentials_normalize_email_and_preserve_password():
     assert data.password.get_secret_value() == f" {PASSWORD} "
     assert PASSWORD not in repr(data)
     assert PasswordChange(current_password=PASSWORD, new_password="x" * 128)
-    for email, password in [("invalid", PASSWORD), ("a@example.com", "x" * 14), ("a@example.com", "x" * 129)]:
+    for email, password in [
+        ("invalid", PASSWORD),
+        ("a@example.com", "x" * 9),
+        ("a@example.com", "x" * 129),
+    ]:
         with pytest.raises(ValidationError):
             Credentials(email=email, password=password)
 

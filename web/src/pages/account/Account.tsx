@@ -32,11 +32,40 @@ export default function Account() {
 						<Title order={1}>계정</Title>
 						<Text>{user.email}</Text>
 						<Title order={2}>비밀번호 변경</Title>
-						<PasswordInput label="현재 비밀번호" autoComplete="current-password" required minLength={15} maxLength={128} value={currentPassword} onChange={(event) => setCurrentPassword(event.currentTarget.value)} />
-						<PasswordInput label="새 비밀번호" description="공백을 포함하여 15~128자" autoComplete="new-password" required minLength={15} maxLength={128} value={newPassword} onChange={(event) => setNewPassword(event.currentTarget.value)} />
-						<Text size="sm" c="dimmed">변경 후 모든 기기에서 로그아웃됩니다.</Text>
-						{error && <Text c="red" role="alert">{error}</Text>}
-						<Button type="submit" loading={pending}>비밀번호 변경</Button>
+						<PasswordInput
+							label="현재 비밀번호"
+							autoComplete="current-password"
+							required
+							minLength={10}
+							maxLength={128}
+							value={currentPassword}
+							onChange={(event) =>
+								setCurrentPassword(event.currentTarget.value)
+							}
+						/>
+						<PasswordInput
+							label="새 비밀번호"
+							description="공백을 포함하여 10~128자"
+							autoComplete="new-password"
+							required
+							minLength={10}
+							maxLength={128}
+							value={newPassword}
+							onChange={(event) =>
+								setNewPassword(event.currentTarget.value)
+							}
+						/>
+						<Text size="sm" c="dimmed">
+							변경 후 모든 기기에서 로그아웃됩니다.
+						</Text>
+						{error && (
+							<Text c="red" role="alert">
+								{error}
+							</Text>
+						)}
+						<Button type="submit" loading={pending}>
+							비밀번호 변경
+						</Button>
 					</Stack>
 				</form>
 			</Paper>

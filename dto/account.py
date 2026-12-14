@@ -4,7 +4,7 @@ from pydantic import BaseModel, BeforeValidator, EmailStr, Field, SecretStr
 
 
 Email = Annotated[EmailStr, BeforeValidator(lambda value: value.strip().lower() if isinstance(value, str) else value)]
-Password = Annotated[SecretStr, Field(min_length=15, max_length=128)]
+Password = Annotated[SecretStr, Field(min_length=10, max_length=128)]
 
 
 class Credentials(BaseModel):
