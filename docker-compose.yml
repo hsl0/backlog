@@ -1,7 +1,7 @@
 # DB_USER / DB_PASSWORD / DB_NAME come from .env (copy .env.example); DB_HOST is fixed to the db service.
 services:
   db:
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_DB: ${DB_NAME:-backlog}
       POSTGRES_USER: ${DB_USER:-backlog}
